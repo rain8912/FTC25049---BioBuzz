@@ -28,7 +28,11 @@ public class OdometryTesting {
 
         pinPointLocation = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
 
-        pinPointLocation.setOffsets(0.7286881274125708, -1.9257135466327817, DistanceUnit.MM);
+        pinPointLocation.setOffsets(-1.47808247664, 2.38200352887, DistanceUnit.MM);
+        pinPointLocation.setEncoderDirections(
+                GoBildaPinpointDriver.EncoderDirection.REVERSED,
+                GoBildaPinpointDriver.EncoderDirection.FORWARD
+        );
         pinPointLocation.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
 
         pinPointLocation.resetPosAndIMU();

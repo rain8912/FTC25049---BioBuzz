@@ -110,11 +110,11 @@ public class Teleop extends OpMode {
         LB = gamepad1.left_bumper;
 
         if (gamepad1.square) {
-            flowerRamp.closePos();
+            flowerRamp.DownPos();
         }
 
         if (gamepad1.triangle) {
-            flowerRamp.openPos();
+            flowerRamp.OpenPos();
         }
 
 //        if (gamepad1.right_bumper && !RB) {

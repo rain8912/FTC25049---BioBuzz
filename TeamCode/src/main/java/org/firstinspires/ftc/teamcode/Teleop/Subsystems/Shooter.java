@@ -84,7 +84,7 @@ public class Shooter {
     private double lastError = 0;
 
     public double currentVelo;
-    public double rpmThreshold;
+    public double rpmThreshold = sConfig.targetVelo - 400;
 
 
     public static class PIDFshooterConfig {
@@ -92,7 +92,7 @@ public class Shooter {
         public double kD = 0.0;
         public double kF = 0.000158;
         public double kS = 0.084;              // Static friction feedforward (usually 0.01 - 0.05)
-        public double targetVelo = 4500.0;
+        public double targetVelo = 4200;
     }
 
     public static org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter.PIDFshooterConfig sConfig = new org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter.PIDFshooterConfig();
@@ -141,7 +141,6 @@ public class Shooter {
 
         double error = sConfig.targetVelo - currentVelo;
 
-        // 1. Prevent first-frame derivative spike
         double derivative = 0;
         if (firstRun) {
             firstRun = false;
@@ -150,13 +149,9 @@ public class Shooter {
         }
         lastError = error;
 
-        // 2. Accumulate and clamp integral to prevent windup
         integralSum += error * dt;
-//        integralSum = Range.clip(integralSum, -sConfig.maxIntegral, sConfig.maxIntegral);
 
-        // 3. Calculate PID + Velocity & Static Feedforward
         double p = sConfig.kP * error;
-//        double i = sConfig.kI * integralSum;
         double d = sConfig.kD * derivative;
         double f = (sConfig.kF * sConfig.targetVelo) + (sConfig.kS * Math.signum(sConfig.targetVelo));
 
