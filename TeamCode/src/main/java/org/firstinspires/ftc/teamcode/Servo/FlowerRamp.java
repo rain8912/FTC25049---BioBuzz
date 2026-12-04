@@ -21,6 +21,7 @@ public class FlowerRamp {
         rightServo = hardwareMap.get(Servo.class, "right");
 
         leftServo.setDirection(Servo.Direction.REVERSE);
+    }
 
     public void OpenPos() {
         leftServo.setPosition(fConfig.upPos);

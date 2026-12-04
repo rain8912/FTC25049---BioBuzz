@@ -10,15 +10,20 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.Servo.TransferGate;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.MechDrive;
-import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.Testing.Subsystems.ShooterTesting;
+import org.firstinspires.ftc.teamcode.Testing.Subsystems.AutoOrientationTesting;
 import org.firstinspires.ftc.teamcode.Testing.Subsystems.OdometryTesting;
-import org.firstinspires.ftc.teamcode.Testing.Subsystems.ShooterTuning;
 import org.firstinspires.ftc.teamcode.Testing.Subsystems.ShooterTuning;
 
 @Config
 @TeleOp(name="Testing")
 public class TeleopTesting extends OpMode {
-    private Shooter shooter;
+    public static double fieldMinXmm = 0.0;
+    public static double fieldMaxXmm = 0.0;
+    public static double fieldMinYmm = 0.0;
+    public static double fieldMaxYmm = 0.0;
+
+    private ShooterTesting shooter;
     private boolean circle, RB, LB, bCross = false;
     private boolean shooterOn, intakeOn, outtakeOn, transfer = false;
     private boolean gateOpened = true;
@@ -27,6 +32,7 @@ public class TeleopTesting extends OpMode {
     private TransferGate gate;
     private OdometryTesting odometry;
     private ShooterTuning shooterTuning;
+    private AutoOrientationTesting autoOrientation;
     //    private BreakBeam breakBeam;
 //    private LimeLight limeLight;
 //    private IntakeSensorDetector colourSensor;
@@ -34,12 +40,21 @@ public class TeleopTesting extends OpMode {
 
     @Override
     public void init() {
-        shooter = new Shooter(hardwareMap);
+        shooter = new ShooterTesting(hardwareMap);
         mechDrive = new MechDrive(hardwareMap);
         intake = new Intake(hardwareMap);
         gate = new TransferGate(hardwareMap);
         odometry = new OdometryTesting(hardwareMap);
         shooterTuning = new ShooterTuning(hardwareMap);
+        autoOrientation = new AutoOrientationTesting(
+                hardwareMap,
+                mechDrive,
+                odometry,
+                fieldMinXmm,
+                fieldMaxXmm,
+                fieldMinYmm,
+                fieldMaxYmm
+        );
 //        breakBeam = new BreakBeam(hardwareMap);
 //        colourSensor = new IntakeSensorDetector(hardwareMap);
 //        limeLight = new LimeLight(hardwareMap);
@@ -52,7 +67,27 @@ public class TeleopTesting extends OpMode {
 
     public void loop() {
 
-        mechDrive.drive(gamepad1);
+        boolean aligningBlue = gamepad1.dpad_up;
+        boolean aligningRed = gamepad1.dpad_down;
+        if (aligningBlue ^ aligningRed) {
+            autoOrientation.setFieldBounds(
+                    fieldMinXmm,
+                    fieldMaxXmm,
+                    fieldMinYmm,
+                    fieldMaxYmm
+            );
+            boolean targetVisible = autoOrientation.Orientate(aligningBlue);
+            telemetry.addData("Auto align alliance", aligningBlue ? "Blue" : "Red");
+            telemetry.addData("Auto align bounds configured", autoOrientation.isFieldBoundsConfigured());
+            telemetry.addData("Auto align target visible", targetVisible);
+            telemetry.addData("Auto align target ID", autoOrientation.getTargetId());
+            telemetry.addData("Auto align tx (deg)", autoOrientation.getTurnErrorDegrees());
+            telemetry.addData("Auto align turn power", autoOrientation.getTurnPower());
+            telemetry.addData("Auto align centered", autoOrientation.isAligned());
+        } else {
+            autoOrientation.stopRotation();
+            mechDrive.drive(gamepad1);
+        }
 
         shooterTuning.update();
 
@@ -138,5 +173,10 @@ public class TeleopTesting extends OpMode {
         telemetry.addData("Kp", shooterTuning.sConfig.kP);
 
         telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        autoOrientation.stop();
     }
 }

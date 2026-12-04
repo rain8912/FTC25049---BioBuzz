@@ -1,123 +1,92 @@
 package org.firstinspires.ftc.teamcode.Teleop.Subsystems;
+
 import com.acmerobotics.dashboard.config.Config;
+import com.arcrobotics.ftclib.controller.PIDController;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
-import org.opencv.core.Mat;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
-//.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT) = keeps most speed if you drop power
+import java.util.Map;
+import java.util.TreeMap;
 
-//Error = target velo - currentvelo
-//Output PID = (Kp * error) + (Ki * sum of prev error) + (Kd * ROC error)
-//P = Kp * error
-//  = Kp * (target velo - currentvelo)
-//I = Ki * sum of prev error
-//  = Ki * (error sum n-1 + error * total time)
-//  = Ki * (error sum n-1 + ((target velo - currentvelo)(dt))
-//D = Kd * ROC error
-//  = Kd * ((Current error - prev error) / (total time))
-//  = Kd * ((Current error - prev error) / (dt))
-
-//Output PIDF = (Kp * error) + (Ki * sum of prev error) + (Kd * ROC error) + Uff
-//Uff = universal feedforward
-//    = Kv + Ka + Kf + Kg
-//    = (Kv * target velo) + (Ka * target accel) + (Ksf * sgn(target velo))
-
-//sgn = signum function(sign function)
-//sgn x = {1 if x > 0 | 0 if x = 0 | -1 if x < 0}
-
-//linear interpolation formula:
-//  y = y1 + ((x-x1)/(x2-x1)) * (y2 - y1)
-
-//    @Config
-//    public class Shooter {
-//
-//        private DcMotorEx motor;
-//
-//        @Config
-//        public static class PIDFshooterConfig {
-//            public double kP = 0;
-//            public double kV = 0.0;
-//            public double kSF = 0.0;
-//            public double targetVelo = 0;
-//            public double currentVelo = 0;
-//        }
-//
-//        public static PIDFshooterConfig sConfig = new PIDFshooterConfig();
-//        public Shooter(HardwareMap hardwareMap) {
-//            motor = hardwareMap.get(DcMotorEx.class, "shooterMotor");
-//            motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-//            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-//        }
-//
-//        public void startShoot() {
-//            sConfig.currentVelo = motor.getVelocity();
-//
-//            double error = sConfig.targetVelo - sConfig.currentVelo;
-//            double p = sConfig.kP * error;
-//            double ff = sConfig.kV * sConfig.targetVelo + (sConfig.kSF * Math.signum(sConfig.targetVelo));
-//
-//            motor.setPower(p + ff);
-////            motor.setPower(1.0);
-//
-//        }
-//        public void stopShoot() {
-//            motor.setPower(0.0);
-//        }
-//    }
+//BANG BANG PID
+//kf: 0.00022, kp: 0.00018, ks: 0.09784, 3600;
 
 @Config
 public class Shooter {
 
     private final DcMotorEx motor;
-    private final ElapsedTime timer = new ElapsedTime();
-
+    private final PIDController velocityController;
     public static double TICKS_PER_REV = 28.0;
 
-    private boolean isShooting = false;
-    private boolean firstRun = true;
-    private double integralSum = 0;
-    private double lastError = 0;
+    private boolean shooterRunning;
+    private double activeTargetVelo;
 
     public double currentVelo;
-    public double rpmThreshold = sConfig.targetVelo - 400;
-
+    public double rpmThreshold;
+    public double rpmError;
+    public double commandedPower;
 
     public static class PIDFshooterConfig {
-        public double kP = 0.0002;
-        public double kD = 0.0;
-        public double kF = 0.000158;
-        public double kS = 0.084;              // Static friction feedforward (usually 0.01 - 0.05)
-        public double targetVelo = 4200;
+        public double kP = 0.00018;
+        public double kI = 0.00002;
+        public double kD = 0.000001;
+        public double kF = 0.00016;
+        public double kS = 0.087;
+        public double targetVelo = 3650;
+        public double minimumTargetError = 200;
+        public double integralPowerLimit = 0.10;
     }
 
-    public static org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter.PIDFshooterConfig sConfig = new org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter.PIDFshooterConfig();
+    public static PIDFshooterConfig sConfig = new PIDFshooterConfig();
 
     public Shooter(HardwareMap hardwareMap) {
         motor = hardwareMap.get(DcMotorEx.class, "shooterMotor");
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         motor.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        velocityController = new PIDController(sConfig.kP, sConfig.kI, sConfig.kD);
+        rpmThreshold = sConfig.targetVelo - sConfig.minimumTargetError;
+    }
+
+    public void startShooter() {
+        setTargetVelocity(sConfig.targetVelo);
+    }
+
+    public void standbyShooter() {
+        setTargetVelocity(Math.max(0.0, sConfig.targetVelo - 1000.0));
+    }
+
+    public void stopShooter() {
+        setTargetVelocity(0.0);
+        motor.setPower(0.0);
+    }
+
+    private void setTargetVelocity(double targetVelocity) {
+        activeTargetVelo = targetVelocity;
+        shooterRunning = activeTargetVelo > 0.0;
+        velocityController.reset();
+        if (shooterRunning) {
+            velocityController.setSetPoint(activeTargetVelo);
+        }
     }
 
     public void startShoot() {
-        isShooting = true;
-        firstRun = true;
-        integralSum = 0;
-        lastError = 0;
-        timer.reset();
+        startShooter();
     }
 
     public void stopShoot() {
-        isShooting = false;
-        firstRun = true;
-        integralSum = 0;
-        lastError = 0;
-        motor.setPower(0.0);
+        stopShooter();
+    }
+
+    public boolean isShooterRunning() {
+        return shooterRunning;
     }
 
     public int getRawPosition() {
@@ -130,31 +99,73 @@ public class Shooter {
 
     public void update() {
         currentVelo = getRPM();
+        rpmThreshold = sConfig.targetVelo - sConfig.minimumTargetError;
 
-        if (!isShooting) {
+        if (!shooterRunning || activeTargetVelo <= 0.0) {
+            velocityController.reset();
+            rpmError = -currentVelo;
+            commandedPower = 0.0;
             motor.setPower(0.0);
             return;
         }
 
-        double dt = timer.seconds();
-        timer.reset();
-
-        double error = sConfig.targetVelo - currentVelo;
-
-        double derivative = 0;
-        if (firstRun) {
-            firstRun = false;
-        } else if (dt > 0) {
-            derivative = (error - lastError) / dt;
+        double integralLimit = Math.abs(sConfig.integralPowerLimit);
+        if (sConfig.kI == 0.0) {
+            velocityController.clearTotalError();
+            velocityController.setIntegrationBounds(0.0, 0.0);
+        } else {
+            double maxIntegralError = integralLimit / Math.abs(sConfig.kI);
+            velocityController.setIntegrationBounds(-maxIntegralError, maxIntegralError);
         }
-        lastError = error;
 
-        integralSum += error * dt;
+        velocityController.setPID(sConfig.kP, sConfig.kI, sConfig.kD);
+        velocityController.setSetPoint(activeTargetVelo);
 
-        double p = sConfig.kP * error;
-        double d = sConfig.kD * derivative;
-        double f = (sConfig.kF * sConfig.targetVelo) + (sConfig.kS * Math.signum(sConfig.targetVelo));
+        rpmError = activeTargetVelo - currentVelo;
+        double pidPower = velocityController.calculate(currentVelo);
+        double feedforwardPower = sConfig.kF * activeTargetVelo
+                + sConfig.kS * Math.signum(activeTargetVelo);
 
-        motor.setPower(p + d + f);
+        commandedPower = Range.clip(pidPower + feedforwardPower, 0.0, 1.0);
+        motor.setPower(commandedPower);
+    }
+
+    public static final TreeMap<Double,Double> rpmLUT = new TreeMap<>(
+            Map.ofEntries(
+
+            )
+    );
+
+    public static double rpmComp(double dist) {
+
+        if (dist <= rpmLUT.firstKey()) return rpmLUT.firstEntry().getValue();
+        if (dist >= rpmLUT.lastKey())  return rpmLUT.lastEntry().getValue();
+
+        Map.Entry<Double, Double> lower = rpmLUT.floorEntry(dist);
+        Map.Entry<Double, Double> upper = rpmLUT.ceilingEntry(dist);
+
+        if (lower == null || upper == null) {
+            return rpmLUT.lastEntry().getValue();
+        }
+
+        if (lower.getKey().equals(upper.getKey())) {
+            return lower.getValue();
+        }
+
+        double x0 = lower.getKey();
+        double y0 = lower.getValue();
+        double x1 = upper.getKey();
+        double y1 = upper.getValue();
+
+        double t = (dist - x0) / (x1 - x0);
+        double newtarget = y0 + t * (y1 - y0);
+        return newtarget;
+    }
+
+    public static double Distance(double botX, double botY, double goalX, double goalY) {
+        double dx = botX - goalX;
+        double dy = botY - goalY;
+        double distance = Math.hypot(dx, dy);
+        return distance;
     }
 }

@@ -8,10 +8,10 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import java.util.List;
 
 public class LLTrackingTesting {
-    private Limelight3A limeLight;
-    private OdometryTesting odometry;
+    private final Limelight3A limeLight;
+    private final OdometryTesting odometry;
 
-    private int blueID[][] = {
+    private final int[][] blueID = {
             {42, 43, 43, 44, 45},
             {42, 43, 43, 44, 45},
             {0, 0, 0, 0, 0},
@@ -19,7 +19,7 @@ public class LLTrackingTesting {
             {41, 40, 40, 39, 38}
     };
 
-    private int redID[][] = {
+    private final int[][] redID = {
             {30, 31, 32, 32, 33},
             {30, 31, 32, 32, 33},
             {0, 0, 0, 0, 0},
@@ -27,88 +27,172 @@ public class LLTrackingTesting {
             {34, 35, 36, 36, 37}
     };
 
-    private double minX = 0;
-    private double maxX = 0;
-    private double minY = 0;
-    private double maxY = 0;
-    private int column;
-    private int row;
-    private double targetID;
-    private double tx;
+    private double minX;
+    private double maxX;
+    private double minY;
+    private double maxY;
+    private boolean fieldBoundsConfigured;
+
+    private int targetId = -1;
+    private double txDegrees = Double.NaN;
+    private boolean targetVisible;
 
     public LLTrackingTesting(HardwareMap hardwareMap) {
-        limeLight = hardwareMap.get(Limelight3A.class, "limelight");
-        odometry = new OdometryTesting(hardwareMap);
+        this(hardwareMap, new OdometryTesting(hardwareMap),
+                Double.NaN, Double.NaN, Double.NaN, Double.NaN);
+    }
 
+    public LLTrackingTesting(
+            HardwareMap hardwareMap,
+            double minX,
+            double maxX,
+            double minY,
+            double maxY
+    ) {
+        this(hardwareMap, new OdometryTesting(hardwareMap), minX, maxX, minY, maxY);
+    }
+
+    public LLTrackingTesting(
+            HardwareMap hardwareMap,
+            OdometryTesting odometry,
+            double minX,
+            double maxX,
+            double minY,
+            double maxY
+    ) {
+        this.odometry = odometry;
+        setFieldBounds(minX, maxX, minY, maxY);
+
+        limeLight = hardwareMap.get(Limelight3A.class, "limelight");
         limeLight.setPollRateHz(100);
         limeLight.pipelineSwitch(0);
         limeLight.start();
     }
 
-    private void Update() {
-        odometry.Update();
-
-        double x = odometry.getX();
-        double y = odometry.getY();
+    /**
+     * Bounds use millimeters, matching OdometryTesting. Invalid or unmeasured bounds
+     * leave the tracker disabled so it cannot select a guessed zone.
+     */
+    public void setFieldBounds(double minX, double maxX, double minY, double maxY) {
+        this.minX = minX;
+        this.maxX = maxX;
+        this.minY = minY;
+        this.maxY = maxY;
+        fieldBoundsConfigured =
+                isFinite(minX) && isFinite(maxX) && isFinite(minY) && isFinite(maxY)
+                        && maxX > minX && maxY > minY;
+        clearTarget();
     }
 
-    private void zoneFinder(double x, double y) {
+    /**
+     * Updates odometry and reports whether the expected alliance tag for the robot's
+     * current zone is visible.
+     */
+    public boolean update(boolean blueAlliance) {
+        clearTarget();
 
-        column = getColumn(x);
-        row = getRow(y);
+        if (!fieldBoundsConfigured) {
+            return false;
+        }
+
+        odometry.Update();
+
+        int column = getColumn(odometry.getX());
+        int row = getRow(odometry.getY());
+        if (row < 0 || row > 4 || row == 2 || column < 0 || column > 4) {
+            return false;
+        }
+
+        int[][] allianceTagIds = blueAlliance ? blueID : redID;
+        int selectedTagId = allianceTagIds[row][column];
+        if (selectedTagId == 0) {
+            return false;
+        }
+
+        LLResult result = limeLight.getLatestResult();
+        if (result == null || !result.isValid()) {
+            return false;
+        }
+
+        List<LLResultTypes.FiducialResult> detections = result.getFiducialResults();
+        if (detections == null) {
+            return false;
+        }
+
+        for (LLResultTypes.FiducialResult tag : detections) {
+            if (tag.getFiducialId() == selectedTagId) {
+                targetId = selectedTagId;
+                txDegrees = tag.getTargetXDegrees();
+                targetVisible = true;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public int getColumn(double x) {
-
-        double columnWidth = (maxX - minX) / 5;
-        int column = (int) ((x - minX) / columnWidth);
-
-        return Math.min(column, 4);
+        return getZoneIndex(x, minX, maxX);
     }
 
     public int getRow(double y) {
-
-        double rowLength = (maxY - minY) / 5;
-        int row = (int) ((y - minY) / rowLength);
-
-        return Math.min(row, 4);
+        return getZoneIndex(y, minY, maxY);
     }
 
-    public void FindTags(int[][] allianceTagID) {
+    public boolean isFieldBoundsConfigured() {
+        return fieldBoundsConfigured;
+    }
 
-        if (row < 0 || row > 4 || row == 2) {
-            return;
-        }
+    public boolean isTargetVisible() {
+        return targetVisible;
+    }
 
-        targetID = -1;
-        tx = 0;
+    public int getTargetId() {
+        return targetId;
+    }
 
-        int ID = allianceTagID[row][column];
-
-        if (ID == 0) {
-            return;
-        }
-
-        LLResult llResult = limeLight.getLatestResult();
-
-        if (llResult != null && llResult.isValid()) {
-            List<LLResultTypes.FiducialResult> detection = llResult.getFiducialResults();
-
-            for (LLResultTypes.FiducialResult tag : detection) {
-                if (tag.getFiducialId() == ID) {
-                    targetID = tag.getFiducialId();
-                    tx = tag.getTargetXDegrees();
-                    return;
-                }
-            }
-        }
+    /**
+     * Returns Limelight's signed horizontal angle in degrees. This value is NaN unless
+     * the most recent update found the selected tag; check isTargetVisible() first.
+     */
+    public double getTxDegrees() {
+        return txDegrees;
     }
 
     public void BlueHives() {
-        FindTags(blueID);
+        update(true);
     }
 
     public void RedHives() {
-        FindTags(redID);
+        update(false);
+    }
+
+    public void stop() {
+        limeLight.stop();
+        clearTarget();
+    }
+
+    private void clearTarget() {
+        targetId = -1;
+        txDegrees = Double.NaN;
+        targetVisible = false;
+    }
+
+    private static int getZoneIndex(double value, double min, double max) {
+        if (!isFinite(value) || !isFinite(min) || !isFinite(max)
+                || max <= min || value < min || value > max) {
+            return -1;
+        }
+
+        if (value == max) {
+            return 4;
+        }
+
+        int index = (int) (((value - min) / (max - min)) * 5.0);
+        return index >= 0 && index < 5 ? index : -1;
+    }
+
+    private static boolean isFinite(double value) {
+        return !Double.isNaN(value) && !Double.isInfinite(value);
     }
 }

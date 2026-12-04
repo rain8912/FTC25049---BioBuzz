@@ -29,6 +29,11 @@ public class Intake {
         backMotor.setPower(0.0);
     }
 
+    public void ShooterIntake() {
+        frontMotor.setPower(0.9);
+        backMotor.setPower(-0.9);
+    }
+
 
     public void StartOuttake() {
         frontMotor.setPower(-1.0);

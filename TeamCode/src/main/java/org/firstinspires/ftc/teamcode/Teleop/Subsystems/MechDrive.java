@@ -56,7 +56,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 @Config
 public class MechDrive {
 
-    private DcMotorEx frontLeftMotor, frontRightMotor, backLeftMotor, backRightMotor;
+    private DcMotorEx frontLeftMotor, frontRightMotor, backLeftMotor, backRightMotor, turretMotor;
 
 //    private IMU imu;
 //
@@ -82,6 +82,7 @@ public class MechDrive {
         frontRightMotor = hardwareMap.get(DcMotorEx.class,"frontRightMotor");
         backLeftMotor = hardwareMap.get(DcMotorEx.class, "backLeftMotor");
         backRightMotor = hardwareMap.get(DcMotorEx.class, "backRightMotor");
+        turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
 
 //        imu = hardwareMap.get(IMU.class, "imu");
 //        IMU.Parameters parameters = new IMU.Parameters(new RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.UP, RevHubOrientationOnRobot.UsbFacingDirection.FORWARD));
@@ -139,5 +140,26 @@ public class MechDrive {
         frontRightMotor.setPower(frontRightPower);
         backLeftMotor.setPower(backLeftPower);
         backRightMotor.setPower(backRightPower);
+        turretMotor.setPower(0);
+    }
+
+    /**
+     * Rotates in place using the same sign convention as positive right-stick X in drive().
+     */
+    public void rotateInPlace(double power) {
+        double turnPower = Math.max(-1.0, Math.min(1.0, power));
+
+        frontLeftMotor.setPower(turnPower);
+        backLeftMotor.setPower(turnPower);
+        frontRightMotor.setPower(-turnPower);
+        backRightMotor.setPower(-turnPower);
+
+        lastRotationPower = turnPower;
+    }
+
+    private double lastRotationPower;
+
+    public double getLastRotationPower() {
+        return lastRotationPower;
     }
 }

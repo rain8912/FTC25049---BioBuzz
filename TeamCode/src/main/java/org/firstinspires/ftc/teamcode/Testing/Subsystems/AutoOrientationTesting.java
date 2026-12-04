@@ -1,29 +1,21 @@
 //package org.firstinspires.ftc.teamcode.Testing.Subsystems;
 //
+//import com.acmerobotics.dashboard.config.Config;
 //import com.qualcomm.robotcore.hardware.HardwareMap;
 //
+//import org.firstinspires.ftc.teamcode.Teleop.Subsystems.MechDrive;
+//
+//@Config
 //public class AutoOrientationTesting {
-//
-//    private OdometryTesting odometry;
-//
 //    public double Hx = 0.0;
 //    public double Hy = 0.0;
+//    public double Bx = 0.0;
+//    public double By = 0.0;
 //
-//    public double Bx;
-//    public double By;
+//    public double x = Hx - Bx;
+//    public double y = Hy - By;
 //
-//    public AutoOrientationTesting(HardwareMap hardwareMap) {
-//        odometry = new OdometryTesting(hardwareMap);
-//    }
+//    public double theta = Math.atan2(y, x);
 //
-//    public double Orientate() {
-//        Bx = odometry.getX();
-//        By = odometry.getY();
-//
-//        double x = Hx - Bx;
-//        double y = Hy - By;
-//
-//        double theta = Math.atan2(y, x);
-//        double thetaRtoD = Math.toDegrees(theta);
-//    }
+//    public double thetaRtoD = Math.toDegrees(theta);
 //}
