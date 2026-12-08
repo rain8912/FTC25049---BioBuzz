@@ -7,6 +7,9 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.RobotLog;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class Diagnostic {
     public double minVoltage, maxVoltage, currentVoltage;
     public double totalNumberVoltage, sumVoltage, avgVoltage = 0;
@@ -26,10 +29,40 @@ public class Diagnostic {
     }
 
     public double MinVoltage() {
-        return Math.min(firstV, currentVoltage);
+        int VTime = 0;
+        boolean minloop =true;
+        ArrayList<Double> volts = new ArrayList<>();
+        while(minloop) {
+            while (VTime <= 20) {
+                volts.add(currentVoltage);
+                int i = VTime++;
+            }
+            for (int i = 1; i < volts.size(); i++) {
+                if (volts.get(i) < minVoltage) {
+                    minVoltage = (double) volts.get(i);
+                }
+            }
+            return minVoltage;
+        }
+    return  minVoltage;
     }
     public double MaxVoltage() {
-        return Math.max(maxVoltage, currentVoltage);
+        int VTime = 0;
+        boolean maxloop =true;
+        ArrayList<Double> volts = new ArrayList<>();
+        while(maxloop) {
+            while (VTime <= 20) {
+                volts.add(currentVoltage);
+                int i = VTime++;
+            }
+            for (int i = 1; i < volts.size(); i++) {
+                if (volts.get(i) > maxVoltage) {
+                    maxVoltage = (double) volts.get(i);
+                }
+            }
+            return maxVoltage;
+        }
+        return  maxVoltage;
     }
 
     public double AverageVoltage() {
