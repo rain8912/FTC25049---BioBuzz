@@ -2,20 +2,30 @@ package org.firstinspires.ftc.teamcode.Teleop.Subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.arcrobotics.ftclib.controller.PIDController;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-
 import java.util.Map;
 import java.util.TreeMap;
 
 //BANG BANG PID
 //kf: 0.00022, kp: 0.00018, ks: 0.09784, 3600;
+
+//old:     public static class PIDFshooterConfig {
+//        public double kP = 0.00018;
+//        public double kI = 0.00002;
+//        public double kD = 0.000001;
+//        public double kF = 0.00016;
+//        public double kS = 0.087;
+//        public double targetVelo = 3650;
+//        public double minimumTargetError = 200;
+//        public double integralPowerLimit = 0.10;
+//    }
+
+//Map.entry(distance, speed);
 
 @Config
 public class Shooter {
@@ -33,11 +43,11 @@ public class Shooter {
     public double commandedPower;
 
     public static class PIDFshooterConfig {
-        public double kP = 0.00018;
+        public double kP = 0.0001;
         public double kI = 0.00002;
         public double kD = 0.000001;
-        public double kF = 0.00016;
-        public double kS = 0.087;
+        public double kF = 0.0002159;
+        public double kS = 0.07;
         public double targetVelo = 3650;
         public double minimumTargetError = 200;
         public double integralPowerLimit = 0.10;

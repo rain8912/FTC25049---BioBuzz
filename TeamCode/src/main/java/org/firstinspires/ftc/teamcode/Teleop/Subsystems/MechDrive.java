@@ -82,7 +82,7 @@ public class MechDrive {
         frontRightMotor = hardwareMap.get(DcMotorEx.class,"frontRightMotor");
         backLeftMotor = hardwareMap.get(DcMotorEx.class, "backLeftMotor");
         backRightMotor = hardwareMap.get(DcMotorEx.class, "backRightMotor");
-        turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
+//        turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
 
 //        imu = hardwareMap.get(IMU.class, "imu");
 //        IMU.Parameters parameters = new IMU.Parameters(new RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.UP, RevHubOrientationOnRobot.UsbFacingDirection.FORWARD));
@@ -140,7 +140,7 @@ public class MechDrive {
         frontRightMotor.setPower(frontRightPower);
         backLeftMotor.setPower(backLeftPower);
         backRightMotor.setPower(backRightPower);
-        turretMotor.setPower(0);
+//        turretMotor.setPower(0);
     }
 
     /**
