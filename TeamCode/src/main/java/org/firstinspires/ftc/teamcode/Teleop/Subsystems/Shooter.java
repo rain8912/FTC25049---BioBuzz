@@ -25,6 +25,8 @@ import java.util.TreeMap;
 //        public double integralPowerLimit = 0.10;
 //    }
 
+//belt: kf: 0.0001658, kp: 0.0001, ks: 0.06525
+
 //Map.entry(distance, speed);
 
 @Config
@@ -44,10 +46,10 @@ public class Shooter {
 
     public static class PIDFshooterConfig {
         public double kP = 0.0001;
-        public double kI = 0.00002;
-        public double kD = 0.000001;
-        public double kF = 0.0002159;
-        public double kS = 0.07;
+        public double kI = 0.0000;
+        public double kD = 0;
+        public double kF = 0.0001932;
+        public double kS = 0.11;
         public double targetVelo = 3650;
         public double minimumTargetError = 200;
         public double integralPowerLimit = 0.10;
@@ -59,7 +61,6 @@ public class Shooter {
         motor = hardwareMap.get(DcMotorEx.class, "shooterMotor");
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        motor.setDirection(DcMotorSimple.Direction.REVERSE);
 
         velocityController = new PIDController(sConfig.kP, sConfig.kI, sConfig.kD);
         rpmThreshold = sConfig.targetVelo - sConfig.minimumTargetError;
@@ -70,7 +71,7 @@ public class Shooter {
     }
 
     public void standbyShooter() {
-        setTargetVelocity(Math.max(0.0, sConfig.targetVelo - 1000.0));
+        setTargetVelocity(Math.max(0.0, sConfig.targetVelo - 500));
     }
 
     public void stopShooter() {

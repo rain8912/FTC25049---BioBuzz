@@ -18,7 +18,7 @@ public class SoloTop1Tip extends LinearOpMode {
     private static final double CLEAR_POWER = 0.75;
     private static final long CLEAR_TIME_MS = 1700;
     private static final double PARK_POWER = 0.50;
-    private static final long PARK_TIME_MS = 2500;
+    private static final long PARK_TIME_MS = 4000;
     private static final long SHOOT_TIME_MS = 1500;
     private static final long SPINUP_TIMEOUT_MS = 5000;
 
@@ -72,10 +72,15 @@ public class SoloTop1Tip extends LinearOpMode {
         }
 
         if (opModeIsActive() && shooter.currentVelo >= shooter.rpmThreshold) {
-            gate.GateOpen();
             runForMs(500);
-            intake.ShooterIntake();
-            runForMs(SHOOT_TIME_MS);
+            if (opModeIsActive()) {
+                gate.GateOpen();
+                runForMs(500);
+                if (opModeIsActive()) {
+                    intake.ShooterIntake();
+                    runForMs(SHOOT_TIME_MS);
+                }
+            }
         } else {
             telemetry.addLine("Shooter did not reach speed; skipping feed");
             telemetry.update();

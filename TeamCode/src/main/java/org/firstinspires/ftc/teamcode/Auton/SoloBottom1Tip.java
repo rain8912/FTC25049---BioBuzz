@@ -17,10 +17,10 @@ import org.intellij.lang.annotations.Flow;
 @Autonomous(name = "Shoot and Park Bottom", group = "Autonomous")
 public class SoloBottom1Tip extends LinearOpMode {
 
-    private static final double CLEAR_POWER = 0.25;
-    private static final long CLEAR_TIME_MS = 700;
+    private static final double CLEAR_POWER = 0.3;
+    private static final long CLEAR_TIME_MS = 1000;
     private static final double PARK_POWER = 0.25;
-    private static final long PARK_TIME_MS = 2500;
+    private static final long PARK_TIME_MS = 4000;
     private static final long SHOOT_TIME_MS = 1500;
     private static final long SPINUP_TIMEOUT_MS = 5000;
 
@@ -78,9 +78,15 @@ public class SoloBottom1Tip extends LinearOpMode {
         }
 
         if (opModeIsActive() && shooter.currentVelo >= shooter.rpmThreshold) {
-            gate.GateOpen();
-            intake.ShooterIntake();
-            runForMs(SHOOT_TIME_MS);
+            runForMs(500);
+            if (opModeIsActive()) {
+                gate.GateOpen();
+                runForMs(500);
+                if (opModeIsActive()) {
+                    intake.ShooterIntake();
+                    runForMs(SHOOT_TIME_MS);
+                }
+            }
         } else {
             telemetry.addLine("Shooter did not reach speed; skipping feed");
             telemetry.update();

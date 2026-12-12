@@ -20,6 +20,8 @@ import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.Vision.AutonLimeLight;
 import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 
+//cd ~/Library/Android/sdk/platform-tools
+//./adb connect 192.168.43.1:5555
 
 @Config
 @TeleOp(name="Teleop")
