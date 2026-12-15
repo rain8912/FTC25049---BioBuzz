@@ -30,8 +30,10 @@ public class LimeLightTracking {
             {37, 36, 35, 35, 34}
     };
 
-    public double minY, minX = 0;
-    public double maxY, maxX = 144;
+    public double minY = 5.340875984;
+    public double minX = 2.080380315;
+    public double maxX = 141.919619685;
+    public double maxY = 138.659124016;
     public int column, row;
 
     public double tx;

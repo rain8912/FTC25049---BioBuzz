@@ -50,7 +50,7 @@ public class Shooter {
         public double kD = 0;
         public double kF = 0.0001932;
         public double kS = 0.11;
-        public double targetVelo = 3650;
+        public double targetVelo = 3500;
         public double minimumTargetError = 200;
         public double integralPowerLimit = 0.10;
     }

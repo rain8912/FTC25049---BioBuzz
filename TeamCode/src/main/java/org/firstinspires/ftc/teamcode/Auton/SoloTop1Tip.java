@@ -1,173 +1,156 @@
 package org.firstinspires.ftc.teamcode.Auton;
 
+import com.pedropathing.api.Paths;
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.teamcode.Sensor.OdometryWheels;
+import org.firstinspires.ftc.teamcode.Servo.FlowerRamp;
 import org.firstinspires.ftc.teamcode.Servo.TransferGate;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Autonomous(name = "Shoot and Park Top", group = "Autonomous")
-public class SoloTop1Tip extends LinearOpMode {
+@Autonomous(name = "Solo Top 1 Tip", group = "Autonomous")
+public class SoloTop1Tip extends OpMode {
 
-    private static final double CLEAR_POWER = 0.75;
-    private static final long CLEAR_TIME_MS = 1700;
-    private static final double PARK_POWER = 0.50;
-    private static final long PARK_TIME_MS = 4000;
-    private static final long SHOOT_TIME_MS = 1500;
-    private static final long SPINUP_TIMEOUT_MS = 5000;
+    private Follower follower;
 
-    private DcMotorEx frontLeft;
-    private DcMotorEx frontRight;
-    private DcMotorEx backLeft;
-    private DcMotorEx backRight;
     private Shooter shooter;
     private Intake intake;
     private TransferGate gate;
-    private OdometryWheels pinpoint;
+    private FlowerRamp flowerRamp;
+
+    private final PoseFactory poseFactory = PoseFactory.degrees();
+
+    private final Pose startPose = poseFactory.of(56, 8, 90);
+    private final Pose path1Pose = poseFactory.of(6.475, 99.1164, 90);
+
+    private Path path1;
+
+    public enum PathState {
+        START_SHOOTER,
+        SPINUP_SHOOTER,
+        OPEN_GATE,
+        SHOOT_PRELOAD,
+        FOLLOW_PATH_1,
+        IDLE
+    }
+
+    private PathState pathState;
+    private final ElapsedTime actionTimer = new ElapsedTime();
+    private final ElapsedTime opModeTimer = new ElapsedTime();
+
+    public void buildPaths() {
+        path1 = Paths.line(startPose, path1Pose).linear(startPose, path1Pose);
+    }
+
+    public void setPathState(PathState newState) {
+        pathState = newState;
+        actionTimer.reset();
+    }
+
+    public void autonomousPathUpdate() {
+        switch (pathState) {
+            case START_SHOOTER:
+                shooter.startShooter();
+                gate.GateClose();
+                setPathState(PathState.SPINUP_SHOOTER);
+                break;
+
+            case SPINUP_SHOOTER:
+                // PACO INCREASE THIS FOR SPIN UP
+                if (shooter.currentVelo >= shooter.rpmThreshold || actionTimer.milliseconds() >= 6000) {
+                    setPathState(PathState.OPEN_GATE);
+                }
+                break;
+
+            case OPEN_GATE:
+                gate.GateOpen();
+                if (actionTimer.milliseconds() >= 500) {
+                    intake.ShooterIntake();
+                    setPathState(PathState.SHOOT_PRELOAD);
+                }
+                break;
+
+            case SHOOT_PRELOAD:
+                // PACO INCREASE THIS FOR SHOOTING TIME
+                if (actionTimer.milliseconds() >= 5000) {
+                    gate.GateClose();
+                    intake.StopIntake();
+                    shooter.standbyShooter();
+                    follower.follow(path1);
+                    setPathState(PathState.FOLLOW_PATH_1);
+                }
+                break;
+
+            case FOLLOW_PATH_1:
+                if (!follower.isBusy()) {
+                    setPathState(PathState.IDLE);
+                }
+                break;
+
+            case IDLE:
+                break;
+        }
+    }
 
     @Override
-    public void runOpMode() {
-        frontLeft = hardwareMap.get(DcMotorEx.class, "frontLeftMotor");
-        frontRight = hardwareMap.get(DcMotorEx.class, "frontRightMotor");
-        backLeft = hardwareMap.get(DcMotorEx.class, "backLeftMotor");
-        backRight = hardwareMap.get(DcMotorEx.class, "backRightMotor");
-
-        frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
-        backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
-        frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+    public void init() {
+        follower = Constants.create(hardwareMap);
+        follower.setPose(startPose);
 
         shooter = new Shooter(hardwareMap);
         intake = new Intake(hardwareMap);
         gate = new TransferGate(hardwareMap);
-        pinpoint = new OdometryWheels(hardwareMap);
-        gate.GateClose();
+        flowerRamp = new FlowerRamp(hardwareMap);
 
-        telemetry.addLine("Ready: shoot, clear forward, turn counterclockwise, then park");
-        telemetry.update();
-        waitForStart();
-        if (!opModeIsActive()) {
-            stopRobot();
+        gate.GateClose();
+        flowerRamp.OpenPos();
+
+        buildPaths();
+    }
+
+    @Override
+    public void init_loop() {
+    }
+
+    @Override
+    public void start() {
+        opModeTimer.reset();
+        setPathState(PathState.START_SHOOTER);
+    }
+
+    @Override
+    public void loop() {
+        follower.update();
+        shooter.update();
+
+        double elapsedSeconds = opModeTimer.seconds();
+        if (elapsedSeconds < 2.0) {
+            telemetry.addData("Start delay (s)", "%.1f", 2.0 - elapsedSeconds);
+            telemetry.update();
             return;
         }
 
-        shooter.startShooter();
-        ElapsedTime spinupTimer = new ElapsedTime();
-        while (opModeIsActive()
-                && shooter.currentVelo < shooter.rpmThreshold
-                && spinupTimer.milliseconds() < SPINUP_TIMEOUT_MS) {
-            shooter.update();
-            telemetry.addData("Shooter RPM", shooter.currentVelo);
-            telemetry.addData("Target RPM", Shooter.sConfig.targetVelo);
-            telemetry.update();
-            idle();
+        autonomousPathUpdate();
+
+        telemetry.addData("Path State", pathState);
+        telemetry.addData("x", follower.pose().x());
+        telemetry.addData("y", follower.pose().y());
+        telemetry.addData("heading", follower.pose().heading());
+        telemetry.addData("Shooter RPM", shooter.currentVelo);
+        telemetry.addData("Target RPM", Shooter.sConfig.targetVelo);
+
+        if (follower.currentPath() != null) {
+            telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
+            telemetry.addData("Path number", follower.pathIndex());
         }
 
-        if (opModeIsActive() && shooter.currentVelo >= shooter.rpmThreshold) {
-            runForMs(500);
-            if (opModeIsActive()) {
-                gate.GateOpen();
-                runForMs(500);
-                if (opModeIsActive()) {
-                    intake.ShooterIntake();
-                    runForMs(SHOOT_TIME_MS);
-                }
-            }
-        } else {
-            telemetry.addLine("Shooter did not reach speed; skipping feed");
-            telemetry.update();
-        }
-
-        gate.GateClose();
-        intake.StopIntake();
-        shooter.stopShooter();
-
-        if (opModeIsActive()) {
-            // Clear forward before turning toward the park zone.
-            setDrivePower(CLEAR_POWER);
-            runForMs(CLEAR_TIME_MS);
-            setDrivePower(0.0);
-        }
-
-        // Pinpoint is zeroed at init; +90 degrees is a 90-degree counterclockwise turn.
-        if (opModeIsActive() && rotateToHeading(90.0)) {
-            setDrivePower(PARK_POWER);
-            runForMs(PARK_TIME_MS);
-        }
-        stopRobot();
-    }
-
-    private void runForMs(long durationMs) {
-        ElapsedTime timer = new ElapsedTime();
-        while (opModeIsActive() && timer.milliseconds() < durationMs) {
-            shooter.update();
-            idle();
-        }
-    }
-
-    private boolean rotateToHeading(double targetHeadingDegrees) {
-        ElapsedTime turnTimer = new ElapsedTime();
-        while (opModeIsActive() && turnTimer.milliseconds() < 4000) {
-            pinpoint.Update();
-            double heading = pinpoint.heading();
-            double error = normalizeAngle(targetHeadingDegrees - heading);
-
-            telemetry.addData("Turn heading", heading);
-            telemetry.addData("Turn error", error);
-            telemetry.update();
-
-            if (Math.abs(error) <= 2.0) {
-                setDrivePower(0.0);
-                return true;
-            }
-
-            double turnPower = Math.max(-0.35, Math.min(0.35, error * 0.012));
-            if (Math.abs(turnPower) < 0.12) {
-                turnPower = Math.copySign(0.12, error);
-            }
-
-            frontLeft.setPower(-turnPower);
-            backLeft.setPower(-turnPower);
-            frontRight.setPower(turnPower);
-            backRight.setPower(turnPower);
-            idle();
-        }
-
-        setDrivePower(0.0);
-        return false;
-    }
-
-    private double normalizeAngle(double angle) {
-        while (angle > 180.0) angle -= 360.0;
-        while (angle <= -180.0) angle += 360.0;
-        return angle;
-    }
-
-    private void setDrivePower(double power) {
-        frontLeft.setPower(power);
-        frontRight.setPower(power);
-        backLeft.setPower(power);
-        backRight.setPower(power);
-    }
-
-    private void stopRobot() {
-        setDrivePower(0.0);
-        if (intake != null) {
-            intake.StopIntake();
-        }
-        if (gate != null) {
-            gate.GateClose();
-        }
-        if (shooter != null) {
-            shooter.stopShooter();
-        }
+        telemetry.update();
     }
 }

@@ -143,23 +143,20 @@ public class MechDrive {
 //        turretMotor.setPower(0);
     }
 
-    /**
-     * Rotates in place using the same sign convention as positive right-stick X in drive().
-     */
-    public void rotateInPlace(double power) {
-        double turnPower = Math.max(-1.0, Math.min(1.0, power));
+    public void wiggle(double rx) {
+        double y = 0;
+        double x = 0;
 
-        frontLeftMotor.setPower(turnPower);
-        backLeftMotor.setPower(turnPower);
-        frontRightMotor.setPower(-turnPower);
-        backRightMotor.setPower(-turnPower);
+        double denom = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
 
-        lastRotationPower = turnPower;
-    }
+        double frontLeftPower = (y + x + rx) / denom;
+        double frontRightPower = (y - x - rx) / denom;
+        double backLeftPower = (y - x + rx) / denom;
+        double backRightPower = (y + x - rx) / denom;
 
-    private double lastRotationPower;
-
-    public double getLastRotationPower() {
-        return lastRotationPower;
+        frontLeftMotor.setPower(frontLeftPower);
+        frontRightMotor.setPower(frontRightPower);
+        backLeftMotor.setPower(backLeftPower);
+        backRightMotor.setPower(backRightPower);
     }
 }

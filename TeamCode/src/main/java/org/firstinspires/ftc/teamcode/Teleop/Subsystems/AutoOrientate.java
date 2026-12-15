@@ -1,21 +1,19 @@
 package org.firstinspires.ftc.teamcode.Teleop.Subsystems;
 
-import androidx.appcompat.text.AllCapsTransformationMethod;
-
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.teamcode.Vision.AutonLimeLight;
+import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
 import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 
 public class AutoOrientate {
 
     private DcMotorEx frontLeftMotor, frontRightMotor, backLeftMotor, backRightMotor;
 
-    private AutonLimeLight autonLimeLight;
+    private SimpleLimeLight simpleLimeLight;
     private LimeLightTracking llTracking;
 
     public double targetError;
@@ -41,7 +39,7 @@ public class AutoOrientate {
         backRightMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
 //        llTracking = new LimeLightTracking(hardwareMap);
-        autonLimeLight = new AutonLimeLight(hardwareMap);
+        simpleLimeLight = new SimpleLimeLight(hardwareMap);
     }
 
     //    public void TeleopUpdate() {
@@ -56,20 +54,20 @@ public class AutoOrientate {
 
     public boolean Rotate(boolean blueAlliance) {
 //        llTracking.OdomUpdate();
-        autonLimeLight.Update();
+        simpleLimeLight.Update();
 
         if (blueAlliance) {
-            autonLimeLight.BlueAuton();
+            simpleLimeLight.BlueAlliance();
         } else {
-            autonLimeLight.RedAuton();
+            simpleLimeLight.RedAlliance();
         }
 
-        if (!autonLimeLight.targetVisible) {
+        if (!simpleLimeLight.targetVisible) {
             stopMotors();
             return false;
         }
 
-        double error = -autonLimeLight.tx;
+        double error = -simpleLimeLight.tx;
 
         if (Math.abs(error) <= tolerance) {
             stopMotors();

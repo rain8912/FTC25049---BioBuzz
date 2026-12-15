@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.Teleop.Subsystems.AutoOrientate;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.MechDrive;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter;
-import org.firstinspires.ftc.teamcode.Vision.AutonLimeLight;
+import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
 import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 
 //cd ~/Library/Android/sdk/platform-tools
@@ -27,7 +27,7 @@ import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 @TeleOp(name="Teleop")
 public class Teleop extends OpMode {
     private Shooter shooter;
-    private boolean circle, RB, LB, bCross, bSqaure, DBU = false;
+    private boolean circle, RB, LB, bCross, bSqaure, DBU, DBR, DBL = false;
     private boolean shooterOn, intakeOn, outtakeOn, transfer, ramp, allianceSelection = false;
     private boolean gateOpened = true;
     private boolean shooterIntakePending;
@@ -36,7 +36,7 @@ public class Teleop extends OpMode {
     private TransferGate gate;
     private FlowerRamp flowerRamp;
     private LimeLightTracking llTracking;
-    private AutonLimeLight autonLimeLight;
+    private SimpleLimeLight simpleLimeLight;
 //    private LLTRACKINGAutoOrientate orientate;
     private AutoOrientate orientate;
     private OdometryWheels pinpoint;
@@ -60,7 +60,7 @@ public class Teleop extends OpMode {
         flowerRamp = new FlowerRamp(hardwareMap);
 
         llTracking = new LimeLightTracking(hardwareMap);
-        autonLimeLight = new AutonLimeLight(hardwareMap);
+        simpleLimeLight = new SimpleLimeLight(hardwareMap);
 //        orientate = new LLTRACKINGAutoOrientate(hardwareMap);
         orientate = new AutoOrientate(hardwareMap);
         pinpoint = new OdometryWheels(hardwareMap);
@@ -80,8 +80,30 @@ public class Teleop extends OpMode {
 
     public void loop() {
 
+        if (gamepad1.dpad_right && !DBR) {
+            shooter.sConfig.targetVelo += 50;
+            shooter.rpmThreshold = shooter.sConfig.targetVelo - shooter.sConfig.minimumTargetError;
+            if (shooterOn) {
+                shooter.startShooter();
+            } else {
+                shooter.standbyShooter();
+            }
+        }
+        DBR = gamepad1.dpad_right;
+
+        if (gamepad1.dpad_left && !DBL) {
+            shooter.sConfig.targetVelo = Math.max(0.0, shooter.sConfig.targetVelo - 50);
+            shooter.rpmThreshold = shooter.sConfig.targetVelo - shooter.sConfig.minimumTargetError;
+            if (shooterOn) {
+                shooter.startShooter();
+            } else {
+                shooter.standbyShooter();
+            }
+        }
+        DBL = gamepad1.dpad_left;
+
         llTracking.OdomUpdate();
-        autonLimeLight.Update();
+        simpleLimeLight.Update();
         shooter.update();
         mechDrive.drive(gamepad1);
 
@@ -159,14 +181,17 @@ public class Teleop extends OpMode {
 
         if (blueAlliance) {
             llTracking.BlueHives();
-            autonLimeLight.BlueAuton();
+            simpleLimeLight.BlueAlliance();
         } else if (redAlliance) {
             llTracking.RedHives();
-            autonLimeLight.RedAuton();
+            simpleLimeLight.RedAlliance();
         }
 
-        if (gamepad1.dpad_left) {
-            pinpoint.setPos(0, 0, 0);
+        if (gamepad1.dpad_down && blueAlliance) {
+            pinpoint.setPos(2.080380315, 138.659124016, 0);
+        }
+        if (gamepad1.dpad_down && !blueAlliance) {
+            pinpoint.setPos(141.919619685, 5.340875984, 0);
         }
 
         if (gamepad1.square && !bSqaure) {
@@ -244,16 +269,16 @@ public class Teleop extends OpMode {
 //        telemetry.addData("Column", llTracking.getColumn(llTracking.botX()));
 //        telemetry.addData("Row", llTracking.getRow(llTracking.botY()));
 
-        telemetry.addData("Selected Tag", blueAlliance ? autonLimeLight.blueID : autonLimeLight.redID);
-        telemetry.addData("Target Visible", autonLimeLight.targetVisible);
-        telemetry.addData("Auton Target X Displacement:", autonLimeLight.tx);
+        telemetry.addData("Selected Tag", blueAlliance ? simpleLimeLight.blueID : simpleLimeLight.redID);
+        telemetry.addData("Target Visible", simpleLimeLight.targetVisible);
+        telemetry.addData("Target X Displacement:", simpleLimeLight.tx);
 
 //        telemetry.addData("Teleop Pinpoint X (Inch)", llTracking.botX());
 //        telemetry.addData("Teleop Pinpoint Y (Inch)", llTracking.botY());
 //        telemetry.addData("Teleop Pinpoint heading (deg)", llTracking.botHeading());
-        telemetry.addData("Auton Pinpoint X (Inch)", autonLimeLight.botX());
-        telemetry.addData("Auton Pinpoint Y (Inch)", autonLimeLight.botY());
-        telemetry.addData("Auton Pinpoint heading (deg)", autonLimeLight.botHeading());
+        telemetry.addData("Auton Pinpoint X (Inch)", simpleLimeLight.botX());
+        telemetry.addData("Auton Pinpoint Y (Inch)", simpleLimeLight.botY());
+        telemetry.addData("Auton Pinpoint heading (deg)", simpleLimeLight.botHeading());
 
         telemetry.update();
     }
