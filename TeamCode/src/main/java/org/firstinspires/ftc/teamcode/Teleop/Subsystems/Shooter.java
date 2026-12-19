@@ -31,7 +31,6 @@ import java.util.TreeMap;
 
 @Config
 public class Shooter {
-
     private final DcMotorEx motor;
     private final PIDController velocityController;
     public static double TICKS_PER_REV = 28.0;
@@ -43,6 +42,7 @@ public class Shooter {
     public double rpmThreshold;
     public double rpmError;
     public double commandedPower;
+
 
     public static class PIDFshooterConfig {
         public double kP = 0.0001;
@@ -139,6 +139,10 @@ public class Shooter {
 
         commandedPower = Range.clip(pidPower + feedforwardPower, 0.0, 1.0);
         motor.setPower(commandedPower);
+    }
+
+    public boolean RPMReaches() {
+        return shooterRunning && currentVelo >= sConfig.targetVelo;
     }
 
     public static final TreeMap<Double,Double> rpmLUT = new TreeMap<>(

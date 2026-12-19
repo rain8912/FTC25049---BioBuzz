@@ -8,8 +8,10 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 //import org.firstinspires.ftc.teamcode.Sensor.IntakeSensorDetector;
-//import org.firstinspires.ftc.teamcode.Sensor.BreakBeam;
+import org.firstinspires.ftc.teamcode.Auton.AutonAutoOrientate;
+import org.firstinspires.ftc.teamcode.Sensor.BreakBeam;
 import org.firstinspires.ftc.teamcode.Sensor.OdometryWheels;
+import org.firstinspires.ftc.teamcode.Sensor.RGBIndicator;
 import org.firstinspires.ftc.teamcode.Servo.FlowerRamp;
 import org.firstinspires.ftc.teamcode.Servo.TransferGate;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.AutoOrientate;
@@ -23,30 +25,32 @@ import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 //cd ~/Library/Android/sdk/platform-tools
 //./adb connect 192.168.43.1:5555
 
+//https://nextftc.dev/hardware/actuators/rgb-indicator/
+
 @Config
 @TeleOp(name="Teleop")
 public class Teleop extends OpMode {
     private Shooter shooter;
-    private boolean circle, RB, LB, bCross, bSqaure, DBU, DBR, DBL = false;
-    private boolean shooterOn, intakeOn, outtakeOn, transfer, ramp, allianceSelection = false;
-    private boolean gateOpened = true;
-    private boolean shooterIntakePending;
     private MechDrive mechDrive;
     private Intake intake;
     private TransferGate gate;
     private FlowerRamp flowerRamp;
     private LimeLightTracking llTracking;
     private SimpleLimeLight simpleLimeLight;
-//    private LLTRACKINGAutoOrientate orientate;
+    //    private LLTRACKINGAutoOrientate orientate;
     private AutoOrientate orientate;
     private OdometryWheels pinpoint;
+    private RGBIndicator rgb;
+    private BreakBeam breakBeam;
+
+    private boolean circle, RB, LB, bCross, bSqaure, DBU, DBR, DBL = false;
+    private boolean shooterOn, intakeOn, outtakeOn, transfer, ramp, allianceSelection = false;
+    private boolean gateOpened = true;
+    private boolean shooterIntakePending;
 
     private boolean blueAlliance = true;
     private boolean redAlliance = false;
 
-    //    private BreakBeam breakBeam;
-//    private LimeLight limeLight;
-//    private IntakeSensorDetector colourSensor;
     private final ElapsedTime revTimer = new ElapsedTime();
 
     @Override
@@ -64,7 +68,9 @@ public class Teleop extends OpMode {
 //        orientate = new LLTRACKINGAutoOrientate(hardwareMap);
         orientate = new AutoOrientate(hardwareMap);
         pinpoint = new OdometryWheels(hardwareMap);
-//        breakBeam = new BreakBeam(hardwareMap);
+        breakBeam = new BreakBeam(hardwareMap);
+        rgb = new RGBIndicator();
+
 //        colourSensor = new IntakeSensorDetector(hardwareMap);
 //        limeLight = new LimeLight(hardwareMap);
 //        limeLight.pipelineSwitch(1);
@@ -145,10 +151,6 @@ public class Teleop extends OpMode {
             shooterIntakePending = false;
         }
 
-//        if (breakBeam.isBeam4Broken() && breakBeam.isBeam3Broken() && breakBeam.isBeam2Broken() && breakBeam.isBeam1Broken()) {
-//            intakeOn = false;
-//        }
-
         if (gamepad1.right_bumper && !RB) {
             intakeOn = !intakeOn;
             RB = true;
@@ -207,6 +209,24 @@ public class Teleop extends OpMode {
             }
         }
         bSqaure = gamepad1.square;
+
+//        intakeFull = breakBeam.isBeam1Broken() && breakBeam.isBeam2Broken() && breakBeam.isBeam3Broken() && breakBeam.isBeam4Broken();
+//        aligned = simpleLimeLight.targetVisible && Math.abs(simpleLimeLight.tx) <= AutonAutoOrientate.tolerance;
+
+        if (breakBeam.IntakeFull() && !shooterOn && !outtakeOn) {
+            intake.StopIntake();
+            intakeOn = false;
+        }
+
+        if (orientate.TeleopAligned() && breakBeam.IntakeFull()) {
+            rgb.IndicatorGREEN();
+        } else if (simpleLimeLight.targetVisible) {
+            rgb.IndicatorYELLOW();
+        } else if (breakBeam.IntakeFull()) {
+            rgb.IndicatorBLUE();
+        } else {
+            rgb.IndicatorRED();
+        }
 
 //        if (gamepad1.right_bumper && !RB) {
 //            gateOn = !gateOn;

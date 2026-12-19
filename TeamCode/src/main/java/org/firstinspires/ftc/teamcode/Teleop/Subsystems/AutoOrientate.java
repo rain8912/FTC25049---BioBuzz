@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.teamcode.Auton.AutonAutoOrientate;
 import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
 import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 
@@ -97,5 +98,7 @@ public class AutoOrientate {
         backRightMotor.setPower(0);
     }
 
-
+    public boolean TeleopAligned() {
+        return simpleLimeLight.targetVisible && Math.abs(simpleLimeLight.tx) <= AutonAutoOrientate.tolerance;
+    }
 }

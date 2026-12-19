@@ -6,6 +6,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import com.pedropathing.follower.Follower;
 
+import org.firstinspires.ftc.teamcode.Sensor.BreakBeam;
+import org.firstinspires.ftc.teamcode.Sensor.RGBIndicator;
 import org.firstinspires.ftc.teamcode.Servo.FlowerRamp;
 import org.firstinspires.ftc.teamcode.Servo.TransferGate;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Intake;
@@ -83,8 +85,20 @@ public class SoloTop2Tip extends OpMode{
     private final Pose toShoot3Start = p.of(94.4584, 23.069, 270);
     private final Pose toShoot3 = p.of(112.1636, 16.1035, 130);
 
-    private final Pose notTippedParkStart = p.of(112.1636, 16.1035, 0);
+    private final Pose notTippedParkStart = toShoot3;
     private final Pose notTippedPark = p.of(133.3191, 20.4318, 90);
+
+    //Shooter Failed Park
+    private final Pose FailedShooterStart1 = p.of(82.0766, 132.9751, 270);
+    private final Pose  FailedShooter1 = p.of(133.4621, 46.8048, 270);
+    private final Pose FailedShooterControl1 = p.of(117.3726, 89.5572, 0);
+
+    private final Pose FailedShooterStart2 = p.of(111.6769, 22.4137, 124);
+    private final Pose FailedShooter2 = p.of(133.3043, 25.2498, 90);
+
+    private final Pose FailedShooterStart3 = p.of(112.2, 16.1, 124);
+    private final Pose FailedShooter3 = p.of(133.1141, 23.2436, 90);
+
 
     public Path StartToFlower1() {
         return Paths.line(start, startToFlower1).linear(start, startToFlower1);
@@ -138,6 +152,18 @@ public class SoloTop2Tip extends OpMode{
         return Paths.line(notTippedParkStart, notTippedPark).linear(notTippedParkStart, notTippedPark);
     }
 
+    //Shooter Failed
+    public Path FailedShooterPark() {
+        return Paths.curve(FailedShooterStart1, FailedShooterControl1, FailedShooter1).linear(FailedShooterStart1, FailedShooter1);
+    }
+
+    public Path FailedShooterPark2() {
+        return Paths.line(FailedShooterStart2, FailedShooter2).linear(FailedShooterStart2, FailedShooter2);
+    }
+
+    public Path FailedShooterPark3() {
+        return Paths.line(FailedShooterStart3, FailedShooter3).linear(FailedShooterStart3, FailedShooter3);
+    }
 
     private double wigglePower;
 
@@ -152,7 +178,7 @@ public class SoloTop2Tip extends OpMode{
                 instant(() -> {
                     wigglePower = 0;
                     drive.wiggle(0);
-                    intake.StopIntake();
+
                 })
         );
     }
@@ -170,162 +196,291 @@ public class SoloTop2Tip extends OpMode{
                 ),
 
                 instant(() -> orientate.stopMotors()),
-                waitUntil(() -> shooter.currentVelo >= shooter.rpmThreshold),
 
-                instant(() -> gate.GateOpen()),
-                waitMs(500),
-                instant(() -> intake.ShooterIntake()),
-                waitMs(1500),
-                parallel(
-                        instant(() -> {
-                            gate.GateClose();
-                            shooter.standbyShooter();
-                            intake.StopIntake();
-                        })
-                ),
-
-                parallel(
-                        follow(follower, StartToFlower1()),
-                        instant(() -> intake.StartIntake()),
-                        instant(() -> ramp.DownPos())
-                ),
-
-                wiggle(),
-
-                parallel(
-                        follow(follower, Flower1ToStart()),
-                        instant(() -> ramp.OpenPos())
-                ),
-                instant(() -> limelight.safetyTimer = 0),
-                waitMs(500),
-                conditional(limelight::HiveTipped,
+                race(waitUntil(shooter::RPMReaches), waitMs(2000)),
+                conditional(shooter::RPMReaches,
                         sequential(
-                                parallel(
-                                        follow(follower, Shoot1ToShoot2IfTipped()),
-                                        sequential(
-                                                waitMs(1500),
-                                                instant(() -> shooter.startShooter())
-                                        )
-                                ),
-
-                                race(
-                                        waitUntil(() -> orientate.Rotate(blueAlliance)),
-                                        waitMs(1000)
-                                ),
-
-                                instant(() -> orientate.stopMotors()),
-                                waitUntil(() -> shooter.currentVelo >= shooter.rpmThreshold),
-
-                                instant(() -> gate.GateOpen()),
-                                waitMs(500),
-                                instant(() -> intake.ShooterIntake()),
-                                waitMs(1500),
-                                instant(() -> {
-                                    gate.GateClose();
-                                    shooter.standbyShooter();
-                                    intake.StopIntake();
-                                }),
-
-                                parallel(
-                                        follow(follower, TippedBackingUpFromShoot()),
-                                        instant(() -> intake.StartIntake()),
-                                        instant(() -> ramp.DownPos())
-                                ),
-
-                                follow(follower, RotateToFlower2()),
-                                follow(follower, MoveInToFlower()),
-
-                                wiggle(),
-                                instant(() -> intake.StopIntake()),
-
-                                follow(follower, TippedBackingUpFromFlower()),
-
-                                parallel(
-                                        follow(follower, TippedFlowerToShoot3()),
-                                        instant(() -> shooter.startShooter())
-                                ),
-
-                                race(
-                                        waitUntil(() -> orientate.Rotate(blueAlliance)),
-                                        waitMs(1000)
-                                ),
-
-                                instant(() -> orientate.stopMotors()),
-                                waitUntil(() -> shooter.currentVelo >= shooter.rpmThreshold),
-
                                 instant(() -> gate.GateOpen()),
                                 waitMs(500),
                                 instant(() -> intake.ShooterIntake()),
                                 waitMs(1500),
                                 parallel(
                                         instant(() -> {
-                                            shooter.stopShooter();
-                                            intake.StopIntake();
                                             gate.GateClose();
+                                            shooter.standbyShooter();
+                                            intake.StopIntake();
                                         })
                                 ),
 
-                                follow(follower, TippedToPark())
-                        ),
-
-                        sequential(
                                 parallel(
-                                        instant(() -> shooter.startShooter()),
-                                        race(
-                                                waitUntil(() -> orientate.Rotate(blueAlliance)),
-                                                waitMs(1000)
-                                        )
-                                ),
-
-                                instant(() -> orientate.stopMotors()),
-                                waitUntil(() -> shooter.currentVelo >= shooter.rpmThreshold),
-
-                                instant(() -> gate.GateOpen()),
-                                waitMs(500),
-                                instant(() -> intake.ShooterIntake()),
-                                waitMs(1500),
-                                instant(() -> {
-                                    gate.GateClose();
-                                    shooter.standbyShooter();
-                                    intake.StopIntake();
-                                }),
-
-                                parallel(
-                                        follow(follower, Shoot1ToShoot2IfNotTipped()),
-                                        instant(() -> ramp.DownPos()),
-                                        instant(() -> intake.StartIntake())
+                                        follow(follower, StartToFlower1()),
+                                        instant(() -> intake.StartIntake()),
+                                        instant(() -> ramp.DownPos())
                                 ),
 
                                 wiggle(),
+                                instant(() -> intake.StopIntake()),
+                                conditional(breakBeam::IntakeFull,
+                                        sequential(
+                                                parallel(
+                                                        follow(follower, Flower1ToStart()),
+                                                        instant(() -> ramp.OpenPos())
+                                                )
+                                        ),
 
-                                parallel(
-                                        follow(follower, BackingUp()),
-                                        instant(() -> shooter.startShooter())
-                                ),
+                                        sequential(
+                                                parallel(
+                                                        instant(() -> intake.StartIntake()),
+                                                        wiggle(),
+                                                        waitMs(2000)
+                                                ),
+                                                instant(() -> intake.StopIntake()),
 
-                                follow(follower, ToShoot3()),
+                                                follow(follower, Flower1ToStart()),
+                                                instant(() -> ramp.OpenPos())
+                                        )),
 
-                                race(
-                                        waitUntil(() -> orientate.Rotate(blueAlliance)),
-                                        waitMs(1000)
-                                ),
-
-                                instant(() -> orientate.stopMotors()),
-                                waitUntil(() -> shooter.currentVelo >= shooter.rpmThreshold),
-
-                                instant(() -> gate.GateOpen()),
+                                instant(() -> limelight.safetyTimer = 0),
                                 waitMs(500),
-                                instant(() -> intake.ShooterIntake()),
-                                waitMs(1500),
-                                instant(() -> {
-                                    shooter.standbyShooter();
-                                    gate.GateClose();
-                                    intake.StopIntake();
-                                }),
+                                conditional(limelight::HiveTipped,
+                                        sequential(
+                                                parallel(
+                                                        follow(follower, Shoot1ToShoot2IfTipped()),
+                                                        sequential(
+                                                                waitMs(1500),
+                                                                instant(() -> shooter.startShooter())
+                                                        )
+                                                ),
 
-                                follow(follower, NotTippedPark())
-                        )
-                )
+                                                race(
+                                                        waitUntil(() -> orientate.Rotate(blueAlliance)),
+                                                        waitMs(1000)
+                                                ),
+
+                                                instant(() -> orientate.stopMotors()),
+
+                                                race(waitUntil(shooter::RPMReaches), waitMs(2000)),
+                                                conditional(shooter::RPMReaches,
+                                                        sequential(
+                                                                instant(() -> gate.GateOpen()),
+                                                                waitMs(500),
+                                                                instant(() -> intake.ShooterIntake()),
+                                                                waitMs(1500),
+                                                                instant(() -> {
+                                                                    gate.GateClose();
+                                                                    shooter.standbyShooter();
+                                                                    intake.StopIntake();
+                                                                }),
+
+                                                                parallel(
+                                                                        follow(follower, TippedBackingUpFromShoot()),
+                                                                        instant(() -> intake.StartIntake()),
+                                                                        instant(() -> ramp.DownPos())
+                                                                ),
+
+                                                                follow(follower, RotateToFlower2()),
+                                                                follow(follower, MoveInToFlower()),
+
+                                                                wiggle(),
+                                                                instant(() -> intake.StopIntake()),
+                                                                conditional(breakBeam::IntakeFull,
+                                                                       sequential(
+                                                                               follow(follower, TippedBackingUpFromFlower()),
+
+                                                                               instant(() -> {
+                                                                                   intake.StopIntake();
+                                                                                   ramp.OpenPos();
+                                                                               })
+                                                                       ),
+                                                                        sequential(
+                                                                                parallel(
+                                                                                        instant(() -> intake.StartIntake()),
+                                                                                        wiggle(),
+                                                                                        waitMs(2000)
+                                                                                ),
+                                                                                instant(() -> intake.StopIntake()),
+
+                                                                                follow(follower, TippedBackingUpFromFlower()),
+                                                                                instant(() -> {
+                                                                                    ramp.OpenPos();
+                                                                                    intake.StopIntake();
+                                                                                })
+                                                                        )),
+
+                                                                parallel(
+                                                                        follow(follower, TippedFlowerToShoot3()),
+                                                                        instant(() -> shooter.startShooter())
+                                                                ),
+
+                                                                race(
+                                                                        waitUntil(() -> orientate.Rotate(blueAlliance)),
+                                                                        waitMs(1000)
+                                                                ),
+
+                                                                instant(() -> orientate.stopMotors()),
+
+                                                                race(waitUntil(shooter::RPMReaches), waitMs(2000)),
+                                                                conditional(shooter::RPMReaches,
+                                                                        sequential(
+                                                                                instant(() -> gate.GateOpen()),
+                                                                                waitMs(500),
+                                                                                instant(() -> intake.ShooterIntake()),
+                                                                                waitMs(1500),
+                                                                                parallel(
+                                                                                        instant(() -> {
+                                                                                            shooter.stopShooter();
+                                                                                            intake.StopIntake();
+                                                                                            gate.GateClose();
+                                                                                        })
+                                                                                ),
+
+                                                                                follow(follower, TippedToPark())
+                                                                        ),
+
+                                                                        sequential(
+                                                                                        instant(() -> {
+                                                                                            shooter.stopShooter();
+                                                                                            intake.StopIntake();
+                                                                                            gate.GateClose();
+                                                                                        }),
+                                                                                        follow(follower, FailedShooterPark2())
+                                                                        )
+                                                                )
+                                                        ),
+                                                        sequential(
+                                                                instant(() -> {
+                                                                    shooter.stopShooter();
+                                                                    intake.StopIntake();
+                                                                    gate.GateClose();
+                                                                }),
+                                                                follow(follower, TippedBackingUpFromShoot()),
+                                                                follow(follower, RotateToFlower2()),
+                                                                follow(follower, MoveInToFlower()),
+                                                                follow(follower, TippedBackingUpFromFlower()),
+                                                                follow(follower, TippedFlowerToShoot3()),
+                                                                follow(follower, FailedShooterPark2())
+                                                        )
+                                                )
+
+                                        ),
+
+                                        sequential(
+                                                parallel(
+                                                        instant(() -> shooter.startShooter()),
+                                                        race(
+                                                                waitUntil(() -> orientate.Rotate(blueAlliance)),
+                                                                waitMs(1000)
+                                                        )
+                                                ),
+
+                                                instant(() -> orientate.stopMotors()),
+
+                                                race(waitUntil(shooter::RPMReaches), waitMs(2000)),
+                                                conditional(shooter::RPMReaches,
+                                                        sequential(
+                                                                instant(() -> gate.GateOpen()),
+                                                                waitMs(500),
+                                                                instant(() -> intake.ShooterIntake()),
+                                                                waitMs(1500),
+                                                                instant(() -> {
+                                                                    gate.GateClose();
+                                                                    shooter.standbyShooter();
+                                                                    intake.StopIntake();
+                                                                }),
+
+                                                                parallel(
+                                                                        follow(follower, Shoot1ToShoot2IfNotTipped()),
+                                                                        instant(() -> ramp.DownPos()),
+                                                                        instant(() -> intake.StartIntake())
+                                                                ),
+
+                                                                wiggle(),
+                                                                instant(() -> intake.StopIntake()),
+                                                                conditional(breakBeam::IntakeFull,
+                                                                        sequential(
+                                                                                parallel(
+                                                                                        follow(follower, BackingUp()),
+                                                                                        instant(() -> shooter.startShooter())
+                                                                                ),
+                                                                                instant(() -> {
+                                                                                    ramp.OpenPos();
+                                                                                    intake.StopIntake();
+                                                                                })
+                                                                        ),
+                                                                        sequential(
+                                                                                parallel(
+                                                                                        instant(() -> intake.StartIntake()),
+                                                                                        wiggle(),
+                                                                                        waitMs(2000)
+                                                                                ),
+                                                                                instant(() -> intake.StopIntake()),
+
+                                                                                parallel(
+                                                                                        follow(follower, BackingUp()),
+                                                                                        instant(() -> shooter.startShooter())
+                                                                                ),
+                                                                                instant(() -> {
+                                                                                    ramp.OpenPos();
+                                                                                    intake.StopIntake();
+                                                                                })
+                                                                        )
+                                                                ),
+
+                                                                follow(follower, ToShoot3()),
+
+                                                                race(
+                                                                        waitUntil(() -> orientate.Rotate(blueAlliance)),
+                                                                        waitMs(1000)
+                                                                ),
+
+                                                                instant(() -> orientate.stopMotors()),
+
+                                                                race(waitUntil(shooter::RPMReaches), waitMs(2000)),
+                                                                conditional(shooter::RPMReaches,
+                                                                        sequential(
+                                                                                instant(() -> gate.GateOpen()),
+                                                                                waitMs(500),
+                                                                                instant(() -> intake.ShooterIntake()),
+                                                                                waitMs(1500),
+                                                                                instant(() -> {
+                                                                                    shooter.standbyShooter();
+                                                                                    gate.GateClose();
+                                                                                    intake.StopIntake();
+                                                                                }),
+
+                                                                                follow(follower, NotTippedPark())
+                                                                        ),
+                                                                        sequential(
+                                                                                instant(() -> {
+                                                                                    shooter.stopShooter();
+                                                                                    intake.StopIntake();
+                                                                                    gate.GateClose();
+                                                                                }),
+                                                                                follow(follower, FailedShooterPark3())
+                                                                        )
+                                                                )
+                                                        ),
+                                                        sequential(
+                                                                instant(() -> {
+                                                                    shooter.stopShooter();
+                                                                    intake.StopIntake();
+                                                                    gate.GateClose();
+                                                                }),
+                                                                follow(follower, FailedShooterPark())
+                                                        )
+                                                )
+                                        )
+                                )
+                        ),
+
+                        sequential(
+                                instant(() -> {
+                                    shooter.stopShooter();
+                                    intake.StopIntake();
+                                    gate.GateClose();
+                                }),
+                                follow(follower, FailedShooterPark())
+                        ))
         );
     }
 
@@ -336,9 +491,13 @@ public class SoloTop2Tip extends OpMode{
     private MechDrive drive;
     private AutonLimeLight limelight;
     private AutonAutoOrientate orientate;
+    private RGBIndicator rgb;
+    private BreakBeam breakBeam;
 
     private boolean blueAlliance = true;
     private boolean redAlliance = false;
+
+    public boolean aligned, intakeFull = false;
 
     private boolean DPU = false;
 
@@ -353,6 +512,8 @@ public class SoloTop2Tip extends OpMode{
         drive = new MechDrive(hardwareMap);
         limelight = new AutonLimeLight(hardwareMap);
         orientate = new AutonAutoOrientate(hardwareMap);
+        breakBeam = new BreakBeam(hardwareMap);
+        rgb = new RGBIndicator();
 
         follower = Constants.create(hardwareMap);
         follower.setPose(start);
@@ -372,12 +533,28 @@ public class SoloTop2Tip extends OpMode{
     public void loop() {
         follower.update();
         limelight.update();
+        shooter.update();
+        intakeFull = breakBeam.IntakeFull();
+
         if (blueAlliance) limelight.BlueAuton();
         else limelight.RedAuton();
+
+        aligned = limelight.targetVisible && Math.abs(limelight.tx) <= AutonAutoOrientate.tolerance;
         limelight.HiveTimer();
         Scheduler.execute();
+
         if (wigglePower != 0) drive.wiggle(wigglePower);
-        shooter.update();
+
+
+        if (aligned && intakeFull) {
+            rgb.IndicatorGREEN();
+        } else if (aligned) {
+            rgb.IndicatorYELLOW();
+        } else if (intakeFull) {
+            rgb.IndicatorBLUE();
+        } else {
+            rgb.IndicatorRED();
+        }
 
         telemetry.addData("Alliance: ", blueAlliance ? "blue" : "red");
 

@@ -97,5 +97,7 @@ public class AutonAutoOrientate {
         backRightMotor.setPower(0);
     }
 
-
+    public boolean AutonAligned() {
+        return limeLight.targetVisible && Math.abs(limeLight.tx) <= AutonAutoOrientate.tolerance;
+    }
 }

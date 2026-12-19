@@ -37,4 +37,8 @@ public class BreakBeam {
     public boolean isBeam4Broken() {
         return beam4.getState();
     }
+
+    public boolean IntakeFull() {
+        return isBeam4Broken() && isBeam3Broken() && isBeam2Broken() && isBeam1Broken();
+    }
 }
