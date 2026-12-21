@@ -18,6 +18,9 @@ public class LimeLightHiveTIppedTeleopTesting extends OpMode {
     @Override
     public void loop() {
 
+        limelightTipped.UpdateTarget();
+        limelightTipped.HiveTimer();
+
         telemetry.addData("Target Visible", limelightTipped.targetVisible);
         telemetry.addData("Tracking ID: ", "39");
         telemetry.addData("X Displacement: ", limelightTipped.tx);
@@ -27,5 +30,4 @@ public class LimeLightHiveTIppedTeleopTesting extends OpMode {
 
         telemetry.update();
     }
-
 }

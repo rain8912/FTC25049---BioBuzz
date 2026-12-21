@@ -74,6 +74,7 @@ public class LimeLightTracking {
     public double botHeading() {
         return heading = pinpoint.heading();
     }
+
     public int getColumn(double botX) {
 
         double columnSize = (maxX - minX) / 5;

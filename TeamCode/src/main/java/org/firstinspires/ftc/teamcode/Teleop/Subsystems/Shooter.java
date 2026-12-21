@@ -50,7 +50,7 @@ public class Shooter {
         public double kD = 0;
         public double kF = 0.0001932;
         public double kS = 0.11;
-        public double targetVelo = 3500;
+        public double targetVelo = 3350;
         public double minimumTargetError = 200;
         public double integralPowerLimit = 0.10;
     }
@@ -100,10 +100,6 @@ public class Shooter {
         return shooterRunning;
     }
 
-    public int getRawPosition() {
-        return motor.getCurrentPosition();
-    }
-
     public double getRPM() {
         return (motor.getVelocity() * 60.0) / TICKS_PER_REV;
     }
@@ -121,6 +117,7 @@ public class Shooter {
         }
 
         double integralLimit = Math.abs(sConfig.integralPowerLimit);
+
         if (sConfig.kI == 0.0) {
             velocityController.clearTotalError();
             velocityController.setIntegrationBounds(0.0, 0.0);
@@ -134,11 +131,23 @@ public class Shooter {
 
         rpmError = activeTargetVelo - currentVelo;
         double pidPower = velocityController.calculate(currentVelo);
-        double feedforwardPower = sConfig.kF * activeTargetVelo
-                + sConfig.kS * Math.signum(activeTargetVelo);
+        double feedforwardPower = sConfig.kF * activeTargetVelo + sConfig.kS * Math.signum(activeTargetVelo);
 
         commandedPower = Range.clip(pidPower + feedforwardPower, 0.0, 1.0);
         motor.setPower(commandedPower);
+    }
+
+    public void setDistanceTarget(double botX, double botY, double goalX, double goalY, boolean isShooting) {
+        double dist = Distance(botX, botY, goalX, goalY);
+        sConfig.targetVelo = rpmComp(dist);
+
+        if (isShooting) {
+            activeTargetVelo = sConfig.targetVelo;
+            shooterRunning = activeTargetVelo > 0.0;
+        } else {
+            activeTargetVelo = Math.max(0.0, sConfig.targetVelo - 500.0);
+            shooterRunning = activeTargetVelo > 0.0;
+        }
     }
 
     public boolean RPMReaches() {
@@ -147,7 +156,9 @@ public class Shooter {
 
     public static final TreeMap<Double,Double> rpmLUT = new TreeMap<>(
             Map.ofEntries(
-
+                    Map.entry(57.3326, 3450.0),
+                    Map.entry(93.9682, 3800.0),
+                    Map.entry(75.4981, 3550.0)
             )
     );
 

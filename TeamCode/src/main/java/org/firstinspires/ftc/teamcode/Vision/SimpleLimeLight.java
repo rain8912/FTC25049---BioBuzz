@@ -23,12 +23,18 @@ public class SimpleLimeLight {
 
     public boolean targetVisible;
 
+    public double hiveX = 58.1;
+    public double hiveY = 87.5;
+
     public SimpleLimeLight(HardwareMap hardwareMap) {
         limelight = hardwareMap.get(Limelight3A.class,"limelight");
         pinpoint = new OdometryWheels(hardwareMap);
 
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(0);
+    }
+
+    public void sLLStart() {
         limelight.start();
     }
 
@@ -52,17 +58,17 @@ public class SimpleLimeLight {
 
 //where bolton auto left off at
     public int RedTagSelector() {
-        if (botX() >= 53) {
+        if (botY() >= 53) {
             redID = 31;
-        } else if (botX() <= 53) {
+        } else if (botY() <= 53) {
             redID = 36;
         }
         return redID;
     }
     public int BlueTagSelector() {
-        if (botX() >= 51) {
+        if (botY() >= 51) {
             blueID = 39;
-        } else if (botX() <= 51) {
+        } else if (botY() <= 51) {
             blueID = 44;
         }
         return blueID;
@@ -92,6 +98,10 @@ public class SimpleLimeLight {
                 }
             }
         }
+    }
+
+    public double MinDist() {
+        return Math.hypot(botX() - hiveX, botY() - hiveY);
     }
 
     public boolean ResultValid() {
