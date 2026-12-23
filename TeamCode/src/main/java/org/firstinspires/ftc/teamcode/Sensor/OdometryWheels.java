@@ -13,7 +13,7 @@ public class OdometryWheels {
     public OdometryWheels(HardwareMap hardwareMap) {
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
 
-        pinpointDriver.setOffsets(-5.340875984, -2.080380315, DistanceUnit.INCH);
+        pinpointDriver.setOffsets(-2.080380315, -5.340875984, DistanceUnit.INCH);
         pinpointDriver.setEncoderDirections(
                 GoBildaPinpointDriver.EncoderDirection.FORWARD,
                 GoBildaPinpointDriver.EncoderDirection.FORWARD
@@ -27,12 +27,12 @@ public class OdometryWheels {
         pinpointDriver.update();
     }
 
-    public double GetXPos() {
-        return pinpointDriver.getPosX(DistanceUnit.INCH);
-    }
-
     public double GetYPos() {
         return pinpointDriver.getPosY(DistanceUnit.INCH);
+    }
+
+    public double GetXPos() {
+        return pinpointDriver.getPosX(DistanceUnit.INCH);
     }
 
     public double heading() {

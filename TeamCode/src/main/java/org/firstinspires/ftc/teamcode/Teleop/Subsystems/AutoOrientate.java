@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.Auton.AutonAutoOrientate;
+import org.firstinspires.ftc.teamcode.Vision.OdometryHiveTracking;
 import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
 import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 
@@ -16,6 +17,7 @@ public class AutoOrientate {
 
     private SimpleLimeLight simpleLimeLight;
     private LimeLightTracking llTracking;
+    private OdometryHiveTracking odomTracking;
 
     public double targetError;
     public double goalX = 0;
@@ -25,7 +27,7 @@ public class AutoOrientate {
     public static final double maxPower = 0.6;
     public static final double tolerance = 1.5;
 
-    public AutoOrientate(HardwareMap hardwareMap) {
+    public AutoOrientate(HardwareMap hardwareMap, LimeLightTracking llTracking, SimpleLimeLight simpleLimeLight) {
         frontLeftMotor = hardwareMap.get(DcMotorEx.class, "frontLeftMotor");
         frontRightMotor = hardwareMap.get(DcMotorEx.class,"frontRightMotor");
         backLeftMotor = hardwareMap.get(DcMotorEx.class, "backLeftMotor");
@@ -39,8 +41,10 @@ public class AutoOrientate {
         backLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-//        llTracking = new LimeLightTracking(hardwareMap);
-        simpleLimeLight = new SimpleLimeLight(hardwareMap);
+        this.llTracking = llTracking;
+        this.simpleLimeLight = simpleLimeLight;
+
+//        odomTracking = new OdometryHiveTracking(hardwareMap);
     }
 
     //    public void TeleopUpdate() {
@@ -53,15 +57,7 @@ public class AutoOrientate {
         return angle;
     }
 
-    public boolean Rotate(boolean blueAlliance) {
-//        llTracking.OdomUpdate();
-        simpleLimeLight.Update();
-
-        if (blueAlliance) {
-            simpleLimeLight.BlueAlliance();
-        } else {
-            simpleLimeLight.RedAlliance();
-        }
+    public boolean SimpleRotate(boolean blueAlliance) {
 
         if (!simpleLimeLight.targetVisible) {
             stopMotors();
@@ -91,6 +87,70 @@ public class AutoOrientate {
         return false;
     }
 
+    public boolean GridRotate(boolean blueAlliance) {
+
+        if (!llTracking.targetVisible) {
+            stopMotors();
+            return false;
+        }
+
+        double error = -llTracking.tx;
+
+        if (Math.abs(error) <= tolerance) {
+            stopMotors();
+            return true;
+        }
+
+        double turnPower = error * kP;
+
+        if (turnPower > 0) {
+            turnPower = Range.clip(turnPower + minPower, minPower, maxPower);
+        } else {
+            turnPower = Range.clip(turnPower - minPower, -maxPower, -minPower);
+        }
+
+        frontRightMotor.setPower(turnPower);
+        frontLeftMotor.setPower(-turnPower);
+        backRightMotor.setPower(turnPower);
+        backLeftMotor.setPower(-turnPower);
+
+        return false;
+    }
+
+//    public boolean OdomRotate(boolean blueAlliance) {
+//        odomTracking.odomUpdate();
+//        odomTracking.BotX();
+//        odomTracking.BotY();
+//
+//        double goalX = odomTracking.GoalX(blueAlliance);
+//        double goalY = odomTracking.GoalY(blueAlliance);
+//
+//        double targetHeading = odomTracking.Displacement();
+//        double currentHeading = odomTracking.BotHeading();
+
+//        double error = MinRotateAngle(targetHeading - currentHeading);
+
+//        if (Math.abs(error) <= tolerance) {
+//            stopMotors();
+//            return true;
+//        }
+
+//        double turnPower = error * kP;
+
+//        if (turnPower > 0) {
+//            turnPower = Range.clip(turnPower + minPower, minPower, maxPower);
+//        } else {
+//            turnPower = Range.clip(turnPower - minPower, -maxPower, -minPower);
+//        }
+//
+//        frontRightMotor.setPower(turnPower);
+//        frontLeftMotor.setPower(-turnPower);
+//        backRightMotor.setPower(turnPower);
+//        backLeftMotor.setPower(-turnPower);
+//
+//        return false;
+//    }
+
     public void stopMotors() {
         frontLeftMotor.setPower(0);
         frontRightMotor.setPower(0);
@@ -98,7 +158,10 @@ public class AutoOrientate {
         backRightMotor.setPower(0);
     }
 
-    public boolean TeleopAligned() {
+    public boolean SimpleTeleopAligned() {
         return simpleLimeLight.targetVisible && Math.abs(simpleLimeLight.tx) <= AutonAutoOrientate.tolerance;
+    }
+    public boolean GridTeleopAligned() {
+        return llTracking.targetVisible && Math.abs(llTracking.tx) <= AutonAutoOrientate.tolerance;
     }
 }

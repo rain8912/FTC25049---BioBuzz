@@ -56,19 +56,18 @@ public class SimpleLimeLight {
         return heading = pinpoint.heading();
     }
 
-//where bolton auto left off at
     public int RedTagSelector() {
-        if (botY() >= 53) {
+        if (botY() >= 72) {
             redID = 31;
-        } else if (botY() <= 53) {
+        } else if (botY() <= 72) {
             redID = 36;
         }
         return redID;
     }
     public int BlueTagSelector() {
-        if (botY() >= 51) {
+        if (botY() >= 72) {
             blueID = 39;
-        } else if (botY() <= 51) {
+        } else if (botY() <= 72) {
             blueID = 44;
         }
         return blueID;

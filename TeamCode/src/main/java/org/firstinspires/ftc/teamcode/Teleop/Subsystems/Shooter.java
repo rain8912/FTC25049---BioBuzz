@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.Range;
 
 import java.util.Map;
@@ -33,6 +34,8 @@ import java.util.TreeMap;
 public class Shooter {
     private final DcMotorEx motor;
     private final PIDController velocityController;
+    private final VoltageSensor voltageSensor;
+
     public static double TICKS_PER_REV = 28.0;
 
     private boolean shooterRunning;
@@ -48,8 +51,8 @@ public class Shooter {
         public double kP = 0.0001;
         public double kI = 0.0000;
         public double kD = 0;
-        public double kF = 0.0001932;
-        public double kS = 0.11;
+        public double kF = 0.000177;
+        public double kS = 0.0435;
         public double targetVelo = 3350;
         public double minimumTargetError = 200;
         public double integralPowerLimit = 0.10;
@@ -62,6 +65,8 @@ public class Shooter {
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
+        voltageSensor = hardwareMap.voltageSensor.iterator().next();
+
         velocityController = new PIDController(sConfig.kP, sConfig.kI, sConfig.kD);
         rpmThreshold = sConfig.targetVelo - sConfig.minimumTargetError;
     }
@@ -71,7 +76,7 @@ public class Shooter {
     }
 
     public void standbyShooter() {
-        setTargetVelocity(Math.max(0.0, sConfig.targetVelo - 500));
+        setTargetVelocity(Math.max(0.0, sConfig.targetVelo));
     }
 
     public void stopShooter() {
@@ -116,24 +121,26 @@ public class Shooter {
             return;
         }
 
-        double integralLimit = Math.abs(sConfig.integralPowerLimit);
-
-        if (sConfig.kI == 0.0) {
-            velocityController.clearTotalError();
-            velocityController.setIntegrationBounds(0.0, 0.0);
-        } else {
-            double maxIntegralError = integralLimit / Math.abs(sConfig.kI);
-            velocityController.setIntegrationBounds(-maxIntegralError, maxIntegralError);
+        double voltage = voltageSensor.getVoltage();
+        if (!Double.isFinite(voltage) || voltage <= 0.0) {
+            voltage = 12.5;
         }
 
         velocityController.setPID(sConfig.kP, sConfig.kI, sConfig.kD);
         velocityController.setSetPoint(activeTargetVelo);
-
         rpmError = activeTargetVelo - currentVelo;
-        double pidPower = velocityController.calculate(currentVelo);
-        double feedforwardPower = sConfig.kF * activeTargetVelo + sConfig.kS * Math.signum(activeTargetVelo);
 
-        commandedPower = Range.clip(pidPower + feedforwardPower, 0.0, 1.0);
+        double pidPower = velocityController.calculate(currentVelo);
+        double feedforwardPower =
+                sConfig.kF * activeTargetVelo + sConfig.kS;
+
+        // kF/kS were tuned near 12.5 V; scale output to compensate for battery voltage.
+        double voltageScale = 12.5 / voltage;
+        commandedPower = Range.clip(
+                (pidPower + feedforwardPower) * voltageScale,
+                0.0, 1.0
+        );
+
         motor.setPower(commandedPower);
     }
 
@@ -145,7 +152,7 @@ public class Shooter {
             activeTargetVelo = sConfig.targetVelo;
             shooterRunning = activeTargetVelo > 0.0;
         } else {
-            activeTargetVelo = Math.max(0.0, sConfig.targetVelo - 500.0);
+            activeTargetVelo = Math.max(0.0, sConfig.targetVelo);
             shooterRunning = activeTargetVelo > 0.0;
         }
     }

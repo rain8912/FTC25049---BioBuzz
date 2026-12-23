@@ -10,7 +10,7 @@ public class FlowerRamp {
     private Servo leftServo, rightServo;
 
     public static class Config {
-        public double upPos = 0.5;
+        public double upPos = 0.55;
         public double downPos = 1.0;
     }
 

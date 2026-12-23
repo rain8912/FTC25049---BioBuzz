@@ -16,18 +16,20 @@ public class LimeLightTracking {
     private OdometryWheels pinpoint;
 
     private final int[][] blueIDS = {
-            {38, 39, 40, 40, 41},
-            {38, 39, 40, 40, 41},
-            {0, 0, 0, 0, 0},
-            {45, 44, 43, 43, 42},
-            {45, 44, 43, 43, 42}
+            {41, 39, 39, 40, 40, 40},
+            {41, 39, 39, 40, 40, 40},
+            {0, 0, 0, 0, 0, 0},
+            {0, 0, 0, 0, 0, 0},
+            {42, 44, 44, 43, 44, 45},
+            {42, 44, 44, 43, 43, 45}
     };
     private final int[][] redIDS = {
-            {30, 31, 32, 32, 33},
-            {30, 31, 32, 32, 33},
-            {0, 0, 0, 0, 0},
-            {37, 36, 35, 35, 34},
-            {37, 36, 35, 35, 34}
+            {35, 35, 36, 36, 36, 34},
+            {35, 35, 36, 36, 36, 34},
+            {0, 0, 0, 0, 0, 0},
+            {0, 0, 0, 0, 0, 0},
+            {32, 31, 31, 31, 33, 33},
+            {32, 32, 32, 31, 31, 33}
     };
 
     public double minY = 5.340875984;
@@ -53,15 +55,10 @@ public class LimeLightTracking {
 
     public void OdomUpdate() {
         pinpoint.Update();
-
-        double botX = pinpoint.GetXPos();
-        double botY = pinpoint.GetYPos();
-        double heading = pinpoint.heading();
-
-        ZoneFinder(botX, botY);
     }
 
     public void Update(boolean blueAlliance) {
+        ZoneFinder(botX(), botY());
         FindTags(blueAlliance ? blueIDS : redIDS);
     }
 
@@ -77,18 +74,18 @@ public class LimeLightTracking {
 
     public int getColumn(double botX) {
 
-        double columnSize = (maxX - minX) / 5;
+        double columnSize = (maxX - minX) / 6;
         int column = (int) ((botX - minX) / columnSize);
 
-        return Math.min(column, 4);
+        return Math.min(column, 5);
     }
 
     public int getRow(double botY) {
 
-        double rowSize = (maxY - minY) / 5;
+        double rowSize = (maxY - minY) / 6;
         int row = (int) ((botY - minY) / rowSize);
 
-        return Math.min(row, 4);
+        return Math.min(row, 5);
     }
 
     public void ZoneFinder(double botX, double botY) {
@@ -117,11 +114,11 @@ public class LimeLightTracking {
         tx = Double.NaN;
         targetVisible = false;
 
-        if (row < 0 || row > 4 || row == 2) {
+        if (row < 0 || row > 5 || row == 2 || row == 3) {
             return;
         }
 
-        if (column < 0 || column > 4) {
+        if (column < 0 || column > 5) {
             return;
         }
 
