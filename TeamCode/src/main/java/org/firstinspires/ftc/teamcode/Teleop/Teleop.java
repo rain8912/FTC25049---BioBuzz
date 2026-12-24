@@ -60,8 +60,8 @@ public class Teleop extends OpMode {
     private boolean sLL = false;
     private boolean gLL = true;
 
-    private boolean AO = false;
-    private boolean TT = true;
+    private boolean AO = true;
+    private boolean TT = false;
 
     private final ElapsedTime revTimer = new ElapsedTime();
 

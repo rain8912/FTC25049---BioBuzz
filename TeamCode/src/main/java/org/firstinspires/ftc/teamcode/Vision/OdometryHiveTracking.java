@@ -7,7 +7,7 @@ public class OdometryHiveTracking {
         double dx = goalX - botX;
         double dy = goalY - botY;
 
-        double targetAngle = Math.atan2(dx, dy);
+        double targetAngle = Math.atan2(dy, dx);
 
         return Math.toDegrees(targetAngle);
     }

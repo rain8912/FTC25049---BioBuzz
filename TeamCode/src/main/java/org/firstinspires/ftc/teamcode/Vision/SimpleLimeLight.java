@@ -20,6 +20,8 @@ public class SimpleLimeLight {
 
     public double lastSeenTx;
     public boolean targetSeen;
+
+    private double lastTimeStamp = Double.NaN;
     private final ElapsedTime revTimer = new ElapsedTime();
 
     public SimpleLimeLight(HardwareMap hardwareMap) {
@@ -75,17 +77,31 @@ public class SimpleLimeLight {
             List<LLResultTypes.FiducialResult> detection = llResult.getFiducialResults();
             for (LLResultTypes.FiducialResult april : detection) {
                 if (april.getFiducialId() == selectedID1 || april.getFiducialId() == selectedID2) {
-                    revTimer.reset();
+
+                    double timeStamp = llResult.getTimestamp();
+
+                    if (timeStamp != lastTimeStamp) {
+                        lastTimeStamp = timeStamp;
+                        revTimer.reset();
+                    }
+
+                    if (revTimer.milliseconds() > 100) {
+                        targetSeen = false;
+                        return;
+                    }
+
                     targetVisible = true;
                     tx = april.getTargetXDegrees();
+
                     lastSeenTx = tx;
                     targetSeen = true;
+
                     return;
                 }
             }
         }
 
-        if (revTimer.milliseconds() > 200) {
+        if (revTimer.milliseconds() > 100) {
             targetSeen = false;
         }
     }

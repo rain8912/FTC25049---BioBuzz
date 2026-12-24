@@ -46,6 +46,7 @@ public class LimeLightTracking {
     public double lastSeenTx;
     public boolean targetSeen;
 
+    private double lastTimeStamp = Double.NaN;
     private final ElapsedTime revTimer = new ElapsedTime();
 
     public LimeLightTracking(HardwareMap hardwareMap) {
@@ -59,8 +60,14 @@ public class LimeLightTracking {
     }
 
     public void Update(boolean blueAlliance, double botX, double botY) {
-        FindTags(blueAlliance ? blueIDS : redIDS);
         ZoneFinder(botX, botY);
+        FindTags(blueAlliance ? blueIDS : redIDS);
+    }
+
+    public void ZoneFinder(double botX, double botY) {
+
+        column = getColumn(botX);
+        row = getRow(botY);
     }
 
     public int getColumn(double botX) {
@@ -79,12 +86,6 @@ public class LimeLightTracking {
         return Math.min(row, 5);
     }
 
-    public void ZoneFinder(double botX, double botY) {
-
-        column = getColumn(botX);
-        row = getRow(botY);
-    }
-
     public void BlueHives() {
         FindTags(blueIDS);
     }
@@ -98,18 +99,28 @@ public class LimeLightTracking {
         tx = Double.NaN;
         targetVisible = false;
 
-        if (row < 0 || row > 5 || row == 2 || row == 3) {
+        int prevID = targetID;
+
+        if ((row < 0 || row > 5 || row == 2 || row == 3) || (column < 0 || column > 5)) {
+            targetID = 0;
+            targetSeen = false;
+            lastSeenTx = Double.NaN;
+
             return;
+        } else {
+            targetID = allianceTagID [row][column];
         }
 
-        if (column < 0 || column > 5) {
-            return;
+        if (prevID != targetID) {
+            targetSeen = false;
+            lastSeenTx = Double.NaN;
+            revTimer.reset();
         }
 
-        int ID = allianceTagID [row][column];
-        targetID = ID;
-
-        if (ID == 0) {
+        if (targetID == 0) {
+            if (revTimer.milliseconds() > 100) {
+                targetSeen = false;
+            }
             return;
         }
 
@@ -119,18 +130,31 @@ public class LimeLightTracking {
             List<LLResultTypes.FiducialResult> detection = llResult.getFiducialResults();
 
             for (LLResultTypes.FiducialResult tag : detection) {
-                if (tag.getFiducialId() == ID) {
-                    revTimer.reset();
+                if (tag.getFiducialId() == targetID) {
+
+                    double timeStamp = llResult.getTimestamp();
+
+                    if (timeStamp != lastTimeStamp) {
+                        lastTimeStamp = timeStamp;
+                        revTimer.reset();
+                    }
+
+                    if (revTimer.milliseconds() > 100) {
+                        targetSeen = false;
+                        return;
+                    }
                     tx = tag.getTargetXDegrees();
                     lastSeenTx = tx;
+
                     targetVisible = true;
                     targetSeen = true;
+
                     return;
                 }
             }
         }
 
-        if (revTimer.milliseconds() > 200) {
+        if (revTimer.milliseconds() > 100) {
             targetSeen = false;
         }
     }
