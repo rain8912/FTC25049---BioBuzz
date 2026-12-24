@@ -27,11 +27,11 @@ public class OdometryWheels {
         pinpointDriver.update();
     }
 
-    public double GetYPos() {
+    public double botY() {
         return pinpointDriver.getPosY(DistanceUnit.INCH);
     }
 
-    public double GetXPos() {
+    public double botX() {
         return pinpointDriver.getPosX(DistanceUnit.INCH);
     }
 
@@ -47,5 +47,13 @@ public class OdometryWheels {
                 AngleUnit.DEGREES,
                 heading
         ));
+    }
+
+    public double MinDist(double goalX, double goalY) {
+
+        double dx = goalX - botX();
+        double dy = goalY - botY();
+
+        return Math.hypot(dx, dy);
     }
 }

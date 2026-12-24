@@ -3,13 +3,11 @@ package org.firstinspires.ftc.teamcode.Teleop;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
-import com.arcrobotics.ftclib.kinematics.Odometry;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 //import org.firstinspires.ftc.teamcode.Sensor.IntakeSensorDetector;
-import org.firstinspires.ftc.teamcode.Auton.AutonAutoOrientate;
 import org.firstinspires.ftc.teamcode.Sensor.BreakBeam;
 import org.firstinspires.ftc.teamcode.Sensor.OdometryWheels;
 import org.firstinspires.ftc.teamcode.Sensor.RGBIndicator;
@@ -21,7 +19,7 @@ import org.firstinspires.ftc.teamcode.Teleop.Subsystems.AutoOrientate;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.MechDrive;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter;
-import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Turret;
+import org.firstinspires.ftc.teamcode.Testing.Subsystems.TurretTesting;
 import org.firstinspires.ftc.teamcode.Vision.OdometryHiveTracking;
 import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
 import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
@@ -49,7 +47,6 @@ public class Teleop extends OpMode {
     private BreakBeam breakBeam;
     private AdjustableHood hood;
     private OdometryHiveTracking odometryHiveTracking;
-    private Turret turret;
 
     private boolean circle, RB, LB, bCross, bSqaure, DBU, DBR, DBL, LTP, RTP = false;
     private boolean shooterOn, intakeOn, outtakeOn, transfer, ramp, allianceSelection, aligned = false;
@@ -83,7 +80,7 @@ public class Teleop extends OpMode {
         orientate = new AutoOrientate(hardwareMap, llTracking, simpleLimeLight);
         pinpoint = new OdometryWheels(hardwareMap);
 //        odometryHiveTracking = new OdometryHiveTracking(hardwareMap);
-        turret = new Turret(hardwareMap);
+//        turret = new TurretTesting(hardwareMap);
 //        breakBeam = new BreakBeam(hardwareMap);
 //        hood = new AdjustableHood(hardwareMap);
         rgb = new RGBIndicator();
@@ -111,8 +108,6 @@ public class Teleop extends OpMode {
 //        odometryHiveTracking.BotY();
 //        odometryHiveTracking.BotHeading();
 
-        turret.Update();
-
         //velocity +50 using right dpad
 //        if (gamepad1.dpad_right && !DBR) {
 //            shooter.sConfig.targetVelo += 50;
@@ -138,43 +133,33 @@ public class Teleop extends OpMode {
 //        DBL = gamepad1.dpad_left;
 
         //rpmComp goals
-        if (blueAlliance && pinpoint.GetYPos() >= 72) {
+        if (blueAlliance && pinpoint.botY() >= 72) {
             goalX = 84.0;
             goalY = 88.6;
-        } else if (blueAlliance && pinpoint.GetYPos() < 72) {
+        } else if (blueAlliance && pinpoint.botY() < 72) {
             goalX = 84.0;
             goalY = 53.5;
-        } else if (!blueAlliance && pinpoint.GetYPos() >= 72) {
+        } else if (!blueAlliance && pinpoint.botY() >= 72) {
             goalX = 61.6;
             goalY = 100.5;
-        } else if (!blueAlliance && pinpoint.GetYPos() < 72) {
+        } else if (!blueAlliance && pinpoint.botY() < 72) {
             goalX = 57.5;
             goalY = 52.5;
         }
 
         //rpmComp, llTracking updates, simpleLL updates
         if (gLL && AO) {
-            llTracking.OdomUpdate();
-            llTracking.Update(blueAlliance);
-            shooter.setDistanceTarget(llTracking.botX(), llTracking.botY(), goalX, goalY, shooterOn);
+            llTracking.Update(blueAlliance, pinpoint.botX(), pinpoint.botY());
         } else if (sLL && AO){
-            shooter.setDistanceTarget(simpleLimeLight.botX(), simpleLimeLight.botY(), goalX, goalY, shooterOn);
-
-            simpleLimeLight.Update();
-
-            if (blueAlliance) {
-                simpleLimeLight.BlueAlliance();
-            } else {
-                simpleLimeLight.RedAlliance();
-            }
+            simpleLimeLight.Update(blueAlliance, pinpoint.botY());
         }
+
+        shooter.setDistanceTarget(pinpoint.botX(), pinpoint.botY(), goalX, goalY, shooterOn);
         shooter.update();
 
-        //
+        //Odom Turret
         if (TT) {
-            turret.OdomTrack(pinpoint.GetXPos(), pinpoint.GetYPos(), pinpoint.heading(), goalX, goalY);
 
-            turret.Rotate();
         }
 
 //        if (gLL && (llTracking.column == 1 || llTracking.column == 3)) {
@@ -188,23 +173,6 @@ public class Teleop extends OpMode {
 //        } else {
 //            orientate.Rotate(blueAlliance);
 //        }
-
-        //Auto Rotate
-        if (shooterOn && gLL && AO) {
-            if (llTracking.targetVisible) {
-                orientate.GridRotate(blueAlliance);
-                aligned = orientate.GridTeleopAligned();
-            } else {
-//                aligned = orientate.OdomRotate(blueAlliance);
-            }
-        } else if (shooterOn && sLL & AO) {
-            if (simpleLimeLight.targetVisible) {
-                orientate.SimpleRotate(blueAlliance);
-                aligned = orientate.SimpleTeleopAligned();
-            } else {
-//                aligned = orientate.OdomRotate(blueAlliance);
-            }
-        }
 
         //Circle for shooting sequence
         if (gamepad1.circle && !circle) {
@@ -223,6 +191,26 @@ public class Teleop extends OpMode {
             }
         }
         circle = gamepad1.circle;
+
+        //Auto Rotate
+        aligned = false;
+        if (shooterOn && gLL && AO) {
+            if (llTracking.targetSeen) {
+                orientate.GridRotate(blueAlliance);
+                aligned = orientate.GridTeleopAligned();
+            } else {
+                orientate.OdomRotate(goalX, goalY, pinpoint.botX(), pinpoint.botY(), pinpoint.heading());
+                aligned = orientate.OdomTeleopAligned();
+            }
+        } else if (shooterOn && sLL && AO) {
+            if (simpleLimeLight.targetSeen) {
+                orientate.SimpleRotate(blueAlliance);
+                aligned = orientate.SimpleTeleopAligned();
+            } else {
+                orientate.OdomRotate(goalX, goalY, pinpoint.botX(), pinpoint.botY(), pinpoint.heading());
+                aligned = orientate.OdomTeleopAligned();
+            }
+        }
 
         //Gate Opening
         if (shooterOn && !gateOpened && shooter.currentVelo >= shooter.rpmThreshold) {
@@ -282,7 +270,7 @@ public class Teleop extends OpMode {
         if (gamepad1.right_trigger_pressed && !RTP) {
             TT = !TT;
             AO = !TT;
-            if (!TT) turret.Stop();
+//            if (!TT) turret.Stop();
         }
         RTP = gamepad1.right_trigger_pressed;
 
@@ -402,15 +390,15 @@ public class Teleop extends OpMode {
         telemetry.addData("Shooter Velocity", shooter.currentVelo);
         telemetry.addData("Velocity Threshold", shooter.rpmThreshold);
 
-        telemetry.addData("Teleop Pinpoint X (Inch)", pinpoint.GetXPos());
-        telemetry.addData("Teleop Pinpoint Y (Inch)", pinpoint.GetYPos());
+        telemetry.addData("Teleop Pinpoint X (Inch)", pinpoint.botX());
+        telemetry.addData("Teleop Pinpoint Y (Inch)", pinpoint.botY());
         telemetry.addData("Teleop Pinpoint heading (deg)", pinpoint.heading());
 
         if (AO) {
             if (gLL) {
 
-                telemetry.addData("Selected Tag", llTracking.targetID);
                 telemetry.addData("Target Visible", llTracking.targetVisible);
+                telemetry.addData("Selected Tag", llTracking.targetID);
                 telemetry.addData("Target X Displacement: ", llTracking.tx);
 
                 telemetry.addData("column", llTracking.column);
@@ -418,8 +406,8 @@ public class Teleop extends OpMode {
 
             } else {
 
-                telemetry.addData("Selected Tag", blueAlliance ? simpleLimeLight.blueID : simpleLimeLight.redID);
                 telemetry.addData("Target Visible", simpleLimeLight.targetVisible);
+                telemetry.addData("Selected Tag", blueAlliance ? simpleLimeLight.BlueTagSelector(pinpoint.botY()) : simpleLimeLight.RedTagSelector(pinpoint.botY()));
                 telemetry.addData("Target X Displacement: ", simpleLimeLight.tx);
 
             }
@@ -434,23 +422,23 @@ public class Teleop extends OpMode {
                 telemetry.addData("row", llTracking.row);
             } else {
 
-                telemetry.addData("Selected Tag", blueAlliance ? simpleLimeLight.blueID : simpleLimeLight.redID);
                 telemetry.addData("Target Visible", simpleLimeLight.targetVisible);
+                telemetry.addData("Selected Tag", blueAlliance ? simpleLimeLight.BlueTagSelector(pinpoint.botY()) : simpleLimeLight.RedTagSelector(pinpoint.botY()));
                 telemetry.addData("Target X Displacement: ", simpleLimeLight.tx);
             }
 
-            telemetry.addData("Turret Ticks: ", turret.TurretTicks());
-            telemetry.addData("Current Angle", turret.currentAngle);
-            telemetry.addData("Target Angle", turret.targetAngle);
-            telemetry.addData("Error", turret.error);
-            telemetry.addData("Motor Power", turret.motorPower);
-            telemetry.addData("Turret speed (ticks/s)", turret.turretMotor.getVelocity());
+//            telemetry.addData("Turret Ticks: ", turret.TurretTicks());
+//            telemetry.addData("Current Angle", turret.currentAngle);
+//            telemetry.addData("Target Angle", turret.targetAngle);
+//            telemetry.addData("Error", turret.error);
+//            telemetry.addData("Motor Power", turret.motorPower);
+//            telemetry.addData("Turret speed (ticks/s)", turret.turretMotor.getVelocity());
         }
 
         telemetry.addData("goalX: ", goalX);
         telemetry.addData("goalY: ", goalY);
 //        telemetry.addData("Displacement: ", );
-        telemetry.addData("min dist from hive", simpleLimeLight.MinDist());
+        telemetry.addData("min dist from hive", pinpoint.MinDist(goalX, goalY));
 
         telemetry.update();
     }

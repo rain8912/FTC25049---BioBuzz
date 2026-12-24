@@ -5,6 +5,7 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Sensor.OdometryWheels;
 
@@ -13,7 +14,6 @@ import java.util.List;
 public class LimeLightTracking {
 
     private Limelight3A limelight;
-    private OdometryWheels pinpoint;
 
     private final int[][] blueIDS = {
             {41, 39, 39, 40, 40, 40},
@@ -43,33 +43,24 @@ public class LimeLightTracking {
 
     public double x, y, heading;
     public boolean targetVisible;
+    public double lastSeenTx;
+    public boolean targetSeen;
+
+    private final ElapsedTime revTimer = new ElapsedTime();
 
     public LimeLightTracking(HardwareMap hardwareMap) {
         limelight = hardwareMap.get(Limelight3A.class,"limelight");
-        pinpoint = new OdometryWheels(hardwareMap);
 
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(0);
         limelight.start();
+
+        revTimer.reset();
     }
 
-    public void OdomUpdate() {
-        pinpoint.Update();
-    }
-
-    public void Update(boolean blueAlliance) {
-        ZoneFinder(botX(), botY());
+    public void Update(boolean blueAlliance, double botX, double botY) {
         FindTags(blueAlliance ? blueIDS : redIDS);
-    }
-
-    public double botX() {
-        return x = pinpoint.GetXPos();
-    }
-    public double botY() {
-        return y = pinpoint.GetYPos();
-    }
-    public double botHeading() {
-        return heading = pinpoint.heading();
+        ZoneFinder(botX, botY);
     }
 
     public int getColumn(double botX) {
@@ -93,12 +84,6 @@ public class LimeLightTracking {
         column = getColumn(botX);
         row = getRow(botY);
     }
-    public int ZoneFinderX() {
-        return column;
-    }
-    public int ZoneFinderY() {
-        return row;
-    }
 
     public void BlueHives() {
         FindTags(blueIDS);
@@ -110,7 +95,6 @@ public class LimeLightTracking {
 
     public void FindTags(int[][] allianceTagID) {
 
-        targetID = -1;
         tx = Double.NaN;
         targetVisible = false;
 
@@ -123,6 +107,8 @@ public class LimeLightTracking {
         }
 
         int ID = allianceTagID [row][column];
+        targetID = ID;
+
         if (ID == 0) {
             return;
         }
@@ -134,12 +120,18 @@ public class LimeLightTracking {
 
             for (LLResultTypes.FiducialResult tag : detection) {
                 if (tag.getFiducialId() == ID) {
-                    targetID = tag.getFiducialId();
+                    revTimer.reset();
                     tx = tag.getTargetXDegrees();
+                    lastSeenTx = tx;
                     targetVisible = true;
+                    targetSeen = true;
                     return;
                 }
             }
+        }
+
+        if (revTimer.milliseconds() > 200) {
+            targetSeen = false;
         }
     }
 
