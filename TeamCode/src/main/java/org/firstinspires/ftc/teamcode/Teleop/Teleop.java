@@ -19,7 +19,7 @@ import org.firstinspires.ftc.teamcode.Teleop.Subsystems.AutoOrientate;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.MechDrive;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter;
-import org.firstinspires.ftc.teamcode.Testing.Subsystems.TurretTesting;
+//import org.firstinspires.ftc.teamcode.Testing.Subsystems.TurretTesting;
 import org.firstinspires.ftc.teamcode.Vision.OdometryHiveTracking;
 import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
 import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
@@ -279,7 +279,7 @@ public class Teleop extends OpMode {
             pinpoint.setPos(138.659124016, 2.080380315, 0);
         }
         if (gamepad1.dpad_down && !blueAlliance) {
-            pinpoint.setPos(141.919619685, 5.340875984, 270);
+            pinpoint.setPos(5.340875984, 141.919619685, 270);
         }
 
         //Square for Ramp sequence
@@ -400,7 +400,7 @@ public class Teleop extends OpMode {
                 telemetry.addData("Target Visible", llTracking.targetVisible);
                 telemetry.addData("Selected Tag", llTracking.targetID);
                 telemetry.addData("Target X Displacement: ", llTracking.tx);
-
+                telemetry.addData("Latching tx: ", llTracking.lastSeenTx);
                 telemetry.addData("column", llTracking.column);
                 telemetry.addData("row", llTracking.row);
 

@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.teamcode.Auton.AutonAutoOrientate;
+// import org.firstinspires.ftc.teamcode.Auton.AutonAutoOrientate;
 import org.firstinspires.ftc.teamcode.Vision.OdometryHiveTracking;
 import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
 import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;

@@ -1,156 +1,156 @@
-package org.firstinspires.ftc.teamcode.Auton;
+//package org.firstinspires.ftc.teamcode.Auton;
 
-import com.pedropathing.api.Paths;
-import com.pedropathing.api.PoseFactory;
-import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.util.ElapsedTime;
+//import com.pedropathing.api.Paths;
+//import com.pedropathing.api.PoseFactory;
+//import com.pedropathing.follower.Follower;
+//import com.pedropathing.math.Pose;
+//import com.pedropathing.paths.Path;
+//import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+//import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+//import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.teamcode.Servo.FlowerRamp;
-import org.firstinspires.ftc.teamcode.Servo.TransferGate;
-import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Intake;
-import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter;
-import org.firstinspires.ftc.teamcode.pedro.Constants;
+//import org.firstinspires.ftc.teamcode.Servo.FlowerRamp;
+//import org.firstinspires.ftc.teamcode.Servo.TransferGate;
+//import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Intake;
+//import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter;
+//import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Autonomous(name = "Solo Top 1 Tip", group = "Autonomous")
-public class SoloTop1Tip extends OpMode {
+//@Autonomous(name = "Solo Top 1 Tip", group = "Autonomous")
+//public class SoloTop1Tip extends OpMode {
 
-    private Follower follower;
+//    private Follower follower;
 
-    private Shooter shooter;
-    private Intake intake;
-    private TransferGate gate;
-    private FlowerRamp flowerRamp;
+//    private Shooter shooter;
+//    private Intake intake;
+//    private TransferGate gate;
+//    private FlowerRamp flowerRamp;
 
-    private final PoseFactory poseFactory = PoseFactory.degrees();
+//    private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose startPose = poseFactory.of(56, 8, 90);
-    private final Pose path1Pose = poseFactory.of(6.475, 99.1164, 90);
+//    private final Pose startPose = poseFactory.of(56, 8, 90);
+//    private final Pose path1Pose = poseFactory.of(6.475, 99.1164, 90);
 
-    private Path path1;
+//    private Path path1;
 
-    public enum PathState {
-        START_SHOOTER,
-        SPINUP_SHOOTER,
-        OPEN_GATE,
-        SHOOT_PRELOAD,
-        FOLLOW_PATH_1,
-        IDLE
-    }
+//    public enum PathState {
+//        START_SHOOTER,
+//        SPINUP_SHOOTER,
+//        OPEN_GATE,
+//        SHOOT_PRELOAD,
+//        FOLLOW_PATH_1,
+//        IDLE
+//    }
 
-    private PathState pathState;
-    private final ElapsedTime actionTimer = new ElapsedTime();
-    private final ElapsedTime opModeTimer = new ElapsedTime();
+//    private PathState pathState;
+//    private final ElapsedTime actionTimer = new ElapsedTime();
+//    private final ElapsedTime opModeTimer = new ElapsedTime();
 
-    public void buildPaths() {
-        path1 = Paths.line(startPose, path1Pose).linear(startPose, path1Pose);
-    }
+//    public void buildPaths() {
+//        path1 = Paths.line(startPose, path1Pose).linear(startPose, path1Pose);
+//    }
 
-    public void setPathState(PathState newState) {
-        pathState = newState;
-        actionTimer.reset();
-    }
+//    public void setPathState(PathState newState) {
+//        pathState = newState;
+//        actionTimer.reset();
+//    }
 
-    public void autonomousPathUpdate() {
-        switch (pathState) {
-            case START_SHOOTER:
-                shooter.startShooter();
-                gate.GateClose();
-                setPathState(PathState.SPINUP_SHOOTER);
-                break;
+//    public void autonomousPathUpdate() {
+//        switch (pathState) {
+//            case START_SHOOTER:
+//                shooter.startShooter();
+//                gate.GateClose();
+//                setPathState(PathState.SPINUP_SHOOTER);
+//                break;
 
-            case SPINUP_SHOOTER:
+//            case SPINUP_SHOOTER:
                 // PACO INCREASE THIS FOR SPIN UP
-                if (shooter.currentVelo >= shooter.rpmThreshold || actionTimer.milliseconds() >= 6000) {
-                    setPathState(PathState.OPEN_GATE);
-                }
-                break;
+//                if (shooter.currentVelo >= shooter.rpmThreshold || actionTimer.milliseconds() >= 6000) {
+//                    setPathState(PathState.OPEN_GATE);
+//                }
+//                break;
 
-            case OPEN_GATE:
-                gate.GateOpen();
-                if (actionTimer.milliseconds() >= 500) {
-                    intake.ShooterIntake();
-                    setPathState(PathState.SHOOT_PRELOAD);
-                }
-                break;
+//            case OPEN_GATE:
+//                gate.GateOpen();
+//                if (actionTimer.milliseconds() >= 500) {
+//                    intake.ShooterIntake();
+//                    setPathState(PathState.SHOOT_PRELOAD);
+//                }
+//                break;
 
-            case SHOOT_PRELOAD:
+//            case SHOOT_PRELOAD:
                 // PACO INCREASE THIS FOR SHOOTING TIME
-                if (actionTimer.milliseconds() >= 5000) {
-                    gate.GateClose();
-                    intake.StopIntake();
-                    shooter.standbyShooter();
-                    follower.follow(path1);
-                    setPathState(PathState.FOLLOW_PATH_1);
-                }
-                break;
+//                if (actionTimer.milliseconds() >= 5000) {
+//                    gate.GateClose();
+//                    intake.StopIntake();
+//                    shooter.standbyShooter();
+//                    follower.follow(path1);
+//                    setPathState(PathState.FOLLOW_PATH_1);
+//                }
+//                break;
 
-            case FOLLOW_PATH_1:
-                if (!follower.isBusy()) {
-                    setPathState(PathState.IDLE);
-                }
-                break;
+//            case FOLLOW_PATH_1:
+//                if (!follower.isBusy()) {
+//                    setPathState(PathState.IDLE);
+//                }
+//                break;
 
-            case IDLE:
-                break;
-        }
-    }
+//            case IDLE:
+//                break;
+//        }
+//    }
 
-    @Override
-    public void init() {
-        follower = Constants.create(hardwareMap);
-        follower.setPose(startPose);
+//    @Override
+//    public void init() {
+//        follower = Constants.create(hardwareMap);
+//        follower.setPose(startPose);
 
-        shooter = new Shooter(hardwareMap);
-        intake = new Intake(hardwareMap);
-        gate = new TransferGate(hardwareMap);
-        flowerRamp = new FlowerRamp(hardwareMap);
+//        shooter = new Shooter(hardwareMap);
+//        intake = new Intake(hardwareMap);
+//        gate = new TransferGate(hardwareMap);
+//        flowerRamp = new FlowerRamp(hardwareMap);
 
-        gate.GateClose();
-        flowerRamp.OpenPos();
+//        gate.GateClose();
+//        flowerRamp.OpenPos();
 
-        buildPaths();
-    }
+//        buildPaths();
+//    }
 
-    @Override
-    public void init_loop() {
-    }
+//    @Override
+//    public void init_loop() {
+//    }
 
-    @Override
-    public void start() {
-        opModeTimer.reset();
-        setPathState(PathState.START_SHOOTER);
-    }
+//    @Override
+//    public void start() {
+//        opModeTimer.reset();
+//        setPathState(PathState.START_SHOOTER);
+//    }
 
-    @Override
-    public void loop() {
-        follower.update();
-        shooter.update();
+//    @Override
+//    public void loop() {
+//        follower.update();
+//        shooter.update();
 
-        double elapsedSeconds = opModeTimer.seconds();
-        if (elapsedSeconds < 2.0) {
-            telemetry.addData("Start delay (s)", "%.1f", 2.0 - elapsedSeconds);
-            telemetry.update();
-            return;
-        }
+//        double elapsedSeconds = opModeTimer.seconds();
+//        if (elapsedSeconds < 2.0) {
+//            telemetry.addData("Start delay (s)", "%.1f", 2.0 - elapsedSeconds);
+//            telemetry.update();
+//            return;
+//        }
 
-        autonomousPathUpdate();
+//        autonomousPathUpdate();
 
-        telemetry.addData("Path State", pathState);
-        telemetry.addData("x", follower.pose().x());
-        telemetry.addData("y", follower.pose().y());
-        telemetry.addData("heading", follower.pose().heading());
-        telemetry.addData("Shooter RPM", shooter.currentVelo);
-        telemetry.addData("Target RPM", Shooter.sConfig.targetVelo);
+//        telemetry.addData("Path State", pathState);
+//        telemetry.addData("x", follower.pose().x());
+//        telemetry.addData("y", follower.pose().y());
+//        telemetry.addData("heading", follower.pose().heading());
+//        telemetry.addData("Shooter RPM", shooter.currentVelo);
+//        telemetry.addData("Target RPM", Shooter.sConfig.targetVelo);
 
-        if (follower.currentPath() != null) {
-            telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
-            telemetry.addData("Path number", follower.pathIndex());
-        }
+//        if (follower.currentPath() != null) {
+//            telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
+//            telemetry.addData("Path number", follower.pathIndex());
+//        }
 
-        telemetry.update();
-    }
-}
+//        telemetry.update();
+//    }
+//}
