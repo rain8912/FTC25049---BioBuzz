@@ -8,6 +8,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class OdometryWheels {
 
+    // At heading 0: robot forward is field +X; robot left is field +Y.
+    // The forward-tracking pod belongs in the X port, the strafe pod in the Y port.
     private GoBildaPinpointDriver pinpointDriver;
 
     public OdometryWheels(HardwareMap hardwareMap) {
@@ -16,7 +18,7 @@ public class OdometryWheels {
         pinpointDriver.setOffsets(-2.080380315, -5.340875984, DistanceUnit.INCH);
         pinpointDriver.setEncoderDirections(
                 GoBildaPinpointDriver.EncoderDirection.FORWARD,
-                GoBildaPinpointDriver.EncoderDirection.FORWARD
+                GoBildaPinpointDriver.EncoderDirection.REVERSED
         );
         pinpointDriver.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
 
@@ -25,6 +27,14 @@ public class OdometryWheels {
 
     public void Update() {
         pinpointDriver.update();
+    }
+
+    public GoBildaPinpointDriver.DeviceStatus getDeviceStatus() {
+        return pinpointDriver.getDeviceStatus();
+    }
+
+    public boolean isReady() {
+        return getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY;
     }
 
     public double botY() {

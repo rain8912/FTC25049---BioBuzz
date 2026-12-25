@@ -101,6 +101,7 @@ public class OdometryDebug extends OpMode {
     private void showReadings() {
         telemetry.addLine("Left stick: drive/strafe | Right stick X: turn | Power cap: 30%");
         telemetry.addLine("A: zero X/Y/heading while stationary (does not reset raw ticks)");
+        telemetry.addLine("At heading 0: forward +X, strafe right -Y. Forward pod: X port; strafe pod: Y port.");
         telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
         telemetry.addData("Field X (in)", "%.3f", odometry.botX());
         telemetry.addData("Field Y (in)", "%.3f", odometry.botY());

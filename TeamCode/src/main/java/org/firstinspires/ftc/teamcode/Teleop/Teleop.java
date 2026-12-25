@@ -34,6 +34,8 @@ import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 @Config
 @TeleOp(name="Teleop")
 public class Teleop extends OpMode {
+private static final double RED_START_HEADING = 270.0;    
+private static final double BLUE_START_HEADING = 90.0;
     private Shooter shooter;
     private MechDrive mechDrive;
     private Intake intake;
@@ -53,6 +55,8 @@ public class Teleop extends OpMode {
     public double goalX, goalY;
     private boolean gateOpened = true;
     private boolean shooterIntakePending;
+    private boolean startPosePending;
+    private boolean previousPoseReset;
 
     private boolean blueAlliance = true;
     private boolean redAlliance = false;
@@ -78,6 +82,9 @@ public class Teleop extends OpMode {
         llTracking = new LimeLightTracking(hardwareMap);
         simpleLimeLight = new SimpleLimeLight(hardwareMap);
         orientate = new AutoOrientate(hardwareMap, llTracking, simpleLimeLight);
+        orientate.stopMotors();
+        shooter.stopShooter();
+        intake.StopIntake();
         pinpoint = new OdometryWheels(hardwareMap);
 //        odometryHiveTracking = new OdometryHiveTracking(hardwareMap);
 //        turret = new TurretTesting(hardwareMap);
@@ -90,18 +97,47 @@ public class Teleop extends OpMode {
 //        limeLight.pipelineSwitch(1);
     }
 
+    @Override
+    public void init_loop() {
+        updateAllianceSelection();
+        pinpoint.Update();
+        telemetry.addData("Alliance", blueAlliance ? "Blue" : "Red");
+        telemetry.addData("Starting heading (deg)", blueAlliance ? BLUE_START_HEADING : RED_START_HEADING);
+        telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
+        telemetry.addLine("D-pad up: select alliance. Keep still; starting pose is applied after START and READY.");
+        telemetry.update();
+    }
+
+    @Override
     public void start() {
-        gate.GateClose();
-        shooter.standbyShooter();
-        flowerRamp.OpenPos();
-//        hood.LowestPos();
-//        flowerRamp.DownPos();
+        startPosePending = true;
+        previousPoseReset = gamepad1.dpad_down;
     }
 
     public void loop() {
 
-        mechDrive.drive(gamepad1);
+        updateAllianceSelection();
         pinpoint.Update();
+        boolean poseResetPressed = gamepad1.dpad_down && !previousPoseReset;
+        previousPoseReset = gamepad1.dpad_down;
+
+        if (startPosePending) {
+            if (!pinpoint.isReady()) {
+                telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
+                telemetry.addLine("Waiting for READY. Keep robot still.");
+                telemetry.update();
+                return;
+            }
+            resetAlliancePose();
+            gate.GateClose();
+            shooter.standbyShooter();
+            flowerRamp.OpenPos();
+            startPosePending = false;
+        } else if (poseResetPressed) {
+            resetAlliancePose();
+        }
+
+        mechDrive.drive(gamepad1);
 
 //        odometryHiveTracking.odomUpdate();
 //        odometryHiveTracking.BotX();
@@ -252,13 +288,6 @@ public class Teleop extends OpMode {
         }
         LB = gamepad1.left_bumper;
 
-        //Dpad up for alliance switch
-        if (gamepad1.dpad_up && !DBU) {
-            blueAlliance = !blueAlliance;
-            redAlliance = !blueAlliance;
-        }
-        DBU = gamepad1.dpad_up;
-
         //Left Trigger for vision switch
         if (gamepad1.left_trigger_pressed && !LTP) {
             gLL = !gLL;
@@ -273,14 +302,6 @@ public class Teleop extends OpMode {
 //            if (!TT) turret.Stop();
         }
         RTP = gamepad1.right_trigger_pressed;
-
-        //Dpad down for reZero
-        if (gamepad1.dpad_down && blueAlliance) {
-            pinpoint.setPos(138.659124016, 2.080380315, 0);
-        }
-        if (gamepad1.dpad_down && !blueAlliance) {
-            pinpoint.setPos(5.340875984, 141.919619685, 270);
-        }
 
         //Square for Ramp sequence
         if (gamepad1.square && !bSqaure) {
@@ -393,6 +414,8 @@ public class Teleop extends OpMode {
         telemetry.addData("Teleop Pinpoint X (Inch)", pinpoint.botX());
         telemetry.addData("Teleop Pinpoint Y (Inch)", pinpoint.botY());
         telemetry.addData("Teleop Pinpoint heading (deg)", pinpoint.heading());
+        telemetry.addLine("At heading 0: forward +X, right -Y. At 180: forward -X, right +Y.");
+        telemetry.addLine("D-pad up: alliance | D-pad down: reset pose once while at the starting position");
 
         if (AO) {
             if (gLL) {
@@ -441,6 +464,25 @@ public class Teleop extends OpMode {
         telemetry.addData("min dist from hive", pinpoint.MinDist(goalX, goalY));
 
         telemetry.update();
+    }
+
+    private void updateAllianceSelection() {
+        if (gamepad1.dpad_up && !DBU) {
+            blueAlliance = !blueAlliance;
+            redAlliance = !blueAlliance;
+        }
+        DBU = gamepad1.dpad_up;
+    }
+
+    private void resetAlliancePose() {
+        if (blueAlliance) {
+            pinpoint.setPos(138.659124016, 2.080380315, BLUE_START_HEADING);
+        } else {
+            pinpoint.setPos(5.340875984, 144.0 - 2.080380315, RED_START_HEADING);
+        }
+        pinpoint.Update();
+        aligned = false;
+        shooterIntakePending = false;
     }
 
 //    @Override
