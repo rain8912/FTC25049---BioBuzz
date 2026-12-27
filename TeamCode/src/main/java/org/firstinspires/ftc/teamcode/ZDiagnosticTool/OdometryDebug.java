@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.Sensor.OdometryWheels;
+import org.firstinspires.ftc.teamcode.Vision.OdometryHiveTracking;
 
 @TeleOp(name = "Odometry Debug", group = "Diagnostics")
 public class OdometryDebug extends OpMode {
@@ -18,6 +19,7 @@ public class OdometryDebug extends OpMode {
 
     private DcMotorEx frontLeft, frontRight, backLeft, backRight;
     private OdometryWheels odometry;
+    private final OdometryHiveTracking aim = new OdometryHiveTracking();
     private GoBildaPinpointDriver pinpoint;
     private boolean previousA;
     private double xOffset, yOffset;
@@ -103,8 +105,11 @@ public class OdometryDebug extends OpMode {
         telemetry.addLine("A: zero X/Y/heading while stationary (does not reset raw ticks)");
         telemetry.addLine("At heading 0: forward +X, strafe right -Y. Forward pod: X port; strafe pod: Y port.");
         telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
-        telemetry.addData("Field X (in)", "%.3f", odometry.botX());
-        telemetry.addData("Field Y (in)", "%.3f", odometry.botY());
+        // Only the pivot coordinates are used here. They are identical for both alliances.
+        aim.update(odometry.botX(), odometry.botY(), odometry.heading(), false);
+        telemetry.addData("Chassis X, Y (in)", "%.3f, %.3f", odometry.botX(), odometry.botY());
+        telemetry.addData("Pivot X, Y (in)", "%.3f, %.3f", aim.pivotX, aim.pivotY);
+        telemetry.addData("Center travel from zero (in)", "%.3f", Math.hypot(odometry.botX(), odometry.botY()));
         telemetry.addData("Heading (deg, wrapped)", "%.2f", odometry.heading());
         telemetry.addData("Heading (deg, continuous)", "%.2f", pinpoint.getHeading(UnnormalizedAngleUnit.DEGREES));
         telemetry.addData("Raw X pod (forward ticks)", pinpoint.getEncoderX());

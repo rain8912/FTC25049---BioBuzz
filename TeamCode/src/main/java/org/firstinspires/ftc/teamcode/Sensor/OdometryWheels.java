@@ -15,7 +15,8 @@ public class OdometryWheels {
     public OdometryWheels(HardwareMap hardwareMap) {
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
 
-        pinpointDriver.setOffsets(-2.080380315, -5.340875984, DistanceUnit.INCH);
+        // Track the chassis center in every mode, including while the turret rotates.
+        pinpointDriver.setOffsets(RobotGeometry.xPodLeftIn, RobotGeometry.yPodForwardIn, DistanceUnit.INCH);
         pinpointDriver.setEncoderDirections(
                 GoBildaPinpointDriver.EncoderDirection.FORWARD,
                 GoBildaPinpointDriver.EncoderDirection.REVERSED
@@ -59,11 +60,7 @@ public class OdometryWheels {
         ));
     }
 
-    public double MinDist(double goalX, double goalY) {
-
-        double dx = goalX - botX();
-        double dy = goalY - botY();
-
-        return Math.hypot(dx, dy);
+    public void setAllianceStart(boolean blue) {
+        setPos(RobotGeometry.startX(blue), RobotGeometry.startY(blue), RobotGeometry.startHeading(blue));
     }
 }

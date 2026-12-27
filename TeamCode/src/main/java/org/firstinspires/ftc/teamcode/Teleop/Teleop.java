@@ -5,37 +5,35 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-//import org.firstinspires.ftc.teamcode.Sensor.IntakeSensorDetector;
-import org.firstinspires.ftc.teamcode.Sensor.BreakBeam;
 import org.firstinspires.ftc.teamcode.Sensor.OdometryWheels;
 import org.firstinspires.ftc.teamcode.Sensor.RGBIndicator;
-import org.firstinspires.ftc.teamcode.Servo.AdjustableHood;
+import org.firstinspires.ftc.teamcode.Sensor.RobotGeometry;
 import org.firstinspires.ftc.teamcode.Servo.FlowerRamp;
 import org.firstinspires.ftc.teamcode.Servo.TransferGate;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.AutoOrientate;
-//import org.firstinspires.ftc.teamcode.Teleop.Subsystems.LLTRACKINGAutoOrientate;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.MechDrive;
 import org.firstinspires.ftc.teamcode.Teleop.Subsystems.Shooter;
-//import org.firstinspires.ftc.teamcode.Testing.Subsystems.TurretTesting;
+import org.firstinspires.ftc.teamcode.Testing.Subsystems.TurretTesting;
+import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 import org.firstinspires.ftc.teamcode.Vision.OdometryHiveTracking;
 import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
-import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 
-//cd ~/Library/Android/sdk/platform-tools
-//./adb connect 192.168.43.1:5555
-
-//https://nextftc.dev/hardware/actuators/rgb-indicator/
-
-//make alliance switch during init phase
-
+/**
+ * Stationary shots. Before INIT put the turret at its 142.93 degree mark with
+ * the cable at its reference winding. The constructor resets the encoder.
+ * Right trigger switches aiming modes. Circle toggles the shot request.
+ * Stop driving before requesting a shot.
+ */
 @Config
-@TeleOp(name="Teleop")
+@TeleOp(name = "Teleop")
 public class Teleop extends OpMode {
-private static final double RED_START_HEADING = 270.0;    
-private static final double BLUE_START_HEADING = 90.0;
+    private static final String BUILD_LABEL = "Chassis center / turret pivot";
+    private static final double GATE_TO_INTAKE_MS = 500.0;
+
     private Shooter shooter;
     private MechDrive mechDrive;
     private Intake intake;
@@ -45,66 +43,69 @@ private static final double BLUE_START_HEADING = 90.0;
     private SimpleLimeLight simpleLimeLight;
     private AutoOrientate orientate;
     private OdometryWheels pinpoint;
+    private TurretTesting turret;
     private RGBIndicator rgb;
-    private BreakBeam breakBeam;
-    private AdjustableHood hood;
-    private OdometryHiveTracking odometryHiveTracking;
-
-    private boolean circle, RB, LB, bCross, bSqaure, DBU, DBR, DBL, LTP, RTP = false;
-    private boolean shooterOn, intakeOn, outtakeOn, transfer, ramp, allianceSelection, aligned = false;
-    public double goalX, goalY;
-    private boolean gateOpened = true;
-    private boolean shooterIntakePending;
-    private boolean startPosePending;
-    private boolean previousPoseReset;
 
     private boolean blueAlliance = true;
-    private boolean redAlliance = false;
+    private boolean gridVision = true;
+    private boolean turretMode = false;
+    private boolean returningHome = false;
+    private boolean startPosePending, previousPoseReset, previousAlliance;
+    private boolean previousCircle, previousRB, previousLB, previousSquare;
+    private boolean previousLeftTrigger, previousRightTrigger;
+    private boolean shooterOn, rampDown, aligned;
+    private final OdometryHiveTracking aim = new OdometryHiveTracking();
 
-    private boolean sLL = false;
-    private boolean gLL = true;
-
-    private boolean AO = true;
-    private boolean TT = false;
-
+    // Circle arms one automatic start. A manual intake command cancels
+    // that pending start for the rest of the shot, even before the gate opens.
+    private boolean gateOpened, shooterIntakePending;
     private final ElapsedTime revTimer = new ElapsedTime();
+    private enum IntakeCommand { STOPPED, INTAKE, OUTTAKE }
+    private IntakeCommand intakeCommand = IntakeCommand.STOPPED;
 
     @Override
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-
         shooter = new Shooter(hardwareMap);
         mechDrive = new MechDrive(hardwareMap);
         intake = new Intake(hardwareMap);
         gate = new TransferGate(hardwareMap);
         flowerRamp = new FlowerRamp(hardwareMap);
-
         llTracking = new LimeLightTracking(hardwareMap);
         simpleLimeLight = new SimpleLimeLight(hardwareMap);
         orientate = new AutoOrientate(hardwareMap, llTracking, simpleLimeLight);
         orientate.stopMotors();
         shooter.stopShooter();
-        intake.StopIntake();
+        commandIntake(IntakeCommand.STOPPED);
         pinpoint = new OdometryWheels(hardwareMap);
-//        odometryHiveTracking = new OdometryHiveTracking(hardwareMap);
-//        turret = new TurretTesting(hardwareMap);
-//        breakBeam = new BreakBeam(hardwareMap);
-//        hood = new AdjustableHood(hardwareMap);
-        rgb = new RGBIndicator();
 
-//        colourSensor = new IntakeSensorDetector(hardwareMap);
-//        limeLight = new LimeLight(hardwareMap);
-//        limeLight.pipelineSwitch(1);
+        rgb = new RGBIndicator();
+        // A configuration without the turret can still run the team's chassis TeleOp.
+        if (hardwareMap.tryGet(DcMotorEx.class, "turretMotor") != null) {
+            turret = new TurretTesting(hardwareMap);
+        }
     }
 
     @Override
     public void init_loop() {
+        telemetry.addData("TeleOp build", BUILD_LABEL);
         updateAllianceSelection();
         pinpoint.Update();
         telemetry.addData("Alliance", blueAlliance ? "Blue" : "Red");
-        telemetry.addData("Starting heading (deg)", blueAlliance ? BLUE_START_HEADING : RED_START_HEADING);
+        telemetry.addData("Start center X, Y (in)", "%.2f, %.2f",
+                RobotGeometry.startX(blueAlliance), RobotGeometry.startY(blueAlliance));
+        telemetry.addData("Starting heading (deg)", RobotGeometry.startHeading(blueAlliance));
         telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
         telemetry.addLine("D-pad up: select alliance. Keep still; starting pose is applied after START and READY.");
+
+        if (turret == null) {
+            telemetry.addLine("turretMotor unavailable. Chassis aiming only.");
+        } else {
+            turret.Update();
+            telemetry.addData("Turret ticks", turret.encoderTicks);
+            telemetry.addData("Turret angle (deg)", turret.currentAngle);
+            telemetry.addLine("Check the 142.93 degree mark. Re-INIT if repositioned.");
+        }
         telemetry.update();
     }
 
@@ -114,13 +115,13 @@ private static final double BLUE_START_HEADING = 90.0;
         previousPoseReset = gamepad1.dpad_down;
     }
 
+    @Override
     public void loop() {
-
+        telemetry.addData("TeleOp build", BUILD_LABEL);
         updateAllianceSelection();
         pinpoint.Update();
         boolean poseResetPressed = gamepad1.dpad_down && !previousPoseReset;
         previousPoseReset = gamepad1.dpad_down;
-
         if (startPosePending) {
             if (!pinpoint.isReady()) {
                 telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
@@ -135,363 +136,278 @@ private static final double BLUE_START_HEADING = 90.0;
             startPosePending = false;
         } else if (poseResetPressed) {
             resetAlliancePose();
+
+            if (turret != null) {
+                turretMode = false;
+                resetShotControls();
+                returningHome = true;
+            }
         }
+
+        // Select the owner of this loop before either mode can command a shot.
+        boolean switched = gamepad1.right_trigger_pressed && !previousRightTrigger && turret != null;
+        previousRightTrigger = gamepad1.right_trigger_pressed;
+        if (returningHome) {
+            mechDrive.drive(gamepad1);
+            turret.returnToStart();
+            previousCircle = gamepad1.circle;
+
+            if (turret.isAligned()) {
+                turret.Stop();
+                returningHome = false;
+            }
+
+            telemetry.addLine("Returning turret home");
+            telemetry.addData("Current Angle", turret.currentAngle);
+            telemetry.addData("Target Angle", turret.targetAngle);
+            telemetry.update();
+            return;
+        }
+        if (switched) switchAimMode();
 
         mechDrive.drive(gamepad1);
-
-//        odometryHiveTracking.odomUpdate();
-//        odometryHiveTracking.BotX();
-//        odometryHiveTracking.BotY();
-//        odometryHiveTracking.BotHeading();
-
-        //velocity +50 using right dpad
-//        if (gamepad1.dpad_right && !DBR) {
-//            shooter.sConfig.targetVelo += 50;
-//            shooter.rpmThreshold = shooter.sConfig.targetVelo - shooter.sConfig.minimumTargetError;
-//            if (shooterOn) {
-//                shooter.startShooter();
-//            } else {
-//                shooter.standbyShooter();
-//            }
-//        }
-//        DBR = gamepad1.dpad_right;
-
-        //velocity -50 using left dpad
-//        if (gamepad1.dpad_left && !DBL) {
-//            shooter.sConfig.targetVelo = Math.max(0.0, shooter.sConfig.targetVelo - 50);
-//            shooter.rpmThreshold = shooter.sConfig.targetVelo - shooter.sConfig.minimumTargetError;
-//            if (shooterOn) {
-//                shooter.startShooter();
-//            } else {
-//                shooter.standbyShooter();
-//            }
-//        }
-//        DBL = gamepad1.dpad_left;
-
-        //rpmComp goals
-        if (blueAlliance && pinpoint.botY() >= 72) {
-            goalX = 84.0;
-            goalY = 88.6;
-        } else if (blueAlliance && pinpoint.botY() < 72) {
-            goalX = 84.0;
-            goalY = 53.5;
-        } else if (!blueAlliance && pinpoint.botY() >= 72) {
-            goalX = 61.6;
-            goalY = 100.5;
-        } else if (!blueAlliance && pinpoint.botY() < 72) {
-            goalX = 57.5;
-            goalY = 52.5;
+        aim.update(pinpoint.botX(), pinpoint.botY(), pinpoint.heading(), blueAlliance);
+        if (!pinpoint.isReady() || !aim.isValid()) {
+            if (turret != null) turret.Stop();
+            if (shooterOn || gateOpened) resetShotControls();
+            shooter.stopShooter();
+            previousCircle = gamepad1.circle;
+            // Keep manual intake controls responsive even if localization drops out.
+            updateIntakeControls();
+            updateVisionSwitch();
+            telemetry.addData("Aiming paused", "Check Pinpoint and range (%s)", pinpoint.getDeviceStatus());
+            telemetry.update();
+            return;
         }
-
-        //rpmComp, llTracking updates, simpleLL updates
-        if (gLL && AO) {
-            llTracking.Update(blueAlliance, pinpoint.botX(), pinpoint.botY());
-        } else if (sLL && AO){
-            simpleLimeLight.Update(blueAlliance, pinpoint.botY());
-        }
-
-        shooter.setDistanceTarget(pinpoint.botX(), pinpoint.botY(), goalX, goalY, shooterOn);
-        shooter.update();
-
-        //Odom Turret
-        if (TT) {
-
-        }
-
-//        if (gLL && (llTracking.column == 1 || llTracking.column == 3)) {
-//            hood.MaxPos();
-//        } else {
-//            hood.LowestPos();
-//        }
-
-//        if (!shooterOn) {
-//            mechDrive.drive(gamepad1);
-//        } else {
-//            orientate.Rotate(blueAlliance);
-//        }
-
-        //Circle for shooting sequence
-        if (gamepad1.circle && !circle) {
-            shooterOn = !shooterOn;
-            circle = true;
-
-            if (shooterOn) {
-                shooter.startShooter();
-                gateOpened = false;
-                shooterIntakePending = false;
-            } else {
-                shooter.standbyShooter();
-                gate.GateClose();
-                shooterIntakePending = false;
-                intake.StopIntake();
-            }
-        }
-        circle = gamepad1.circle;
-
-        //Auto Rotate
-        aligned = false;
-        if (shooterOn && gLL && AO) {
-            if (llTracking.targetSeen) {
-                orientate.GridRotate(blueAlliance);
-                aligned = orientate.GridTeleopAligned();
-            } else {
-                orientate.OdomRotate(goalX, goalY, pinpoint.botX(), pinpoint.botY(), pinpoint.heading());
-                aligned = orientate.OdomTeleopAligned();
-            }
-        } else if (shooterOn && sLL && AO) {
-            if (simpleLimeLight.targetSeen) {
-                orientate.SimpleRotate(blueAlliance);
-                aligned = orientate.SimpleTeleopAligned();
-            } else {
-                orientate.OdomRotate(goalX, goalY, pinpoint.botX(), pinpoint.botY(), pinpoint.heading());
-                aligned = orientate.OdomTeleopAligned();
-            }
-        }
-
-        //Gate Opening
-        if (shooterOn && !gateOpened && shooter.currentVelo >= shooter.rpmThreshold) {
-            gate.GateOpen();
-            revTimer.reset();
-            shooterIntakePending = true;
-            gateOpened = true;
-        }
-
-        //Intake for shooter
-        if (shooterOn && aligned && shooterIntakePending && revTimer.milliseconds() >= 500.0) {
-            intake.StartIntake();
-            shooterIntakePending = false;
-        }
-
-        //Right Bumper for Intake
-        if (gamepad1.right_bumper && !RB) {
-            intakeOn = !intakeOn;
-            RB = true;
-
-            if (intakeOn) {
-                intake.StartIntake();
-            } else {
-                intake.StopIntake();
-            }
-        }
-        RB = gamepad1.right_bumper;
-
-        //Left Bumper for Outtake
-        if (gamepad1.left_bumper && !LB) {
-            outtakeOn = !outtakeOn;
-            LB = true;
-
-            if (outtakeOn) {
-                intake.StartOuttake();
-            } else {
-                intake.StopIntake();
-            }
-        }
-        LB = gamepad1.left_bumper;
-
-        //Left Trigger for vision switch
-        if (gamepad1.left_trigger_pressed && !LTP) {
-            gLL = !gLL;
-            sLL = !gLL;
-        }
-        LTP = gamepad1.left_trigger_pressed;
-
-        //Right Trigger for Aiming Switch
-        if (gamepad1.right_trigger_pressed && !RTP) {
-            TT = !TT;
-            AO = !TT;
-//            if (!TT) turret.Stop();
-        }
-        RTP = gamepad1.right_trigger_pressed;
-
-        //Square for Ramp sequence
-        if (gamepad1.square && !bSqaure) {
-            ramp = !ramp;
-            bSqaure = true;
-
-            if (ramp) {
-                flowerRamp.DownPos();
-                intake.StartIntake();
-            } else {
-                flowerRamp.OpenPos();
-                intake.StopIntake();
-            }
-        }
-        bSqaure = gamepad1.square;
-
-
-//        if (gamepad1.right_trigger > 0.5) {
-//            turret.SetTargetAngle(180);
-//        }
-//
-//        if (gamepad1.left_trigger > 0.5) {
-//            turret.SetTargetAngle(360);
-//        }
-//
-//        if (gamepad1.dpad_right) {
-//            turret.SetTargetAngle(0);
-//        }
-//
-//        turret.Rotate();
-
-//        intakeFull = breakBeam.isBeam1Broken() && breakBeam.isBeam2Broken() && breakBeam.isBeam3Broken() && breakBeam.isBeam4Broken();
-//        aligned = simpleLimeLight.targetVisible && Math.abs(simpleLimeLight.tx) <= AutonAutoOrientate.tolerance;
-
-//        if (breakBeam.IntakeFull() && !shooterOn && !outtakeOn) {
-//            intake.StopIntake();
-//            intakeOn = false;
-//        }
-//
-//        if (orientate.TeleopAligned() && breakBeam.IntakeFull()) {
-//            rgb.IndicatorGREEN();
-//        } else if (simpleLimeLight.targetVisible) {
-//            rgb.IndicatorYELLOW();
-//        } else if (breakBeam.IntakeFull()) {
-//            rgb.IndicatorBLUE();
-//        } else {
-//            rgb.IndicatorRED();
-//        }
-
-//        if (gamepad1.right_bumper && !RB) {
-//            gateOn = !gateOn;
-//            RB = true;
-//
-//            if(gateOn) {
-//                gate.GateOpen();
-//            } else {
-//                gate.GateClose();
-//            }
-//        }
-//        RB = gamepad1.right_bumper;
-
-
-//        if (gamepad1.right_bumper) {
-//            limeLight.pipelineSwitch(0);
-//        }
-//
-//        if (gamepad1.left_bumper) {
-//            limeLight.pipelineSwitch(1);
-//        }
-
-
-//        telemetry.addData("Tag Count", limeLight.getTagCount());
-//        telemetry.addData("Target X", limeLight.aprilx());
-//        telemetry.addData("Target Y", limeLight.aprily());
-//        telemetry.addData("Target A", limeLight.aprila());
-//        telemetry.addData("Pollen Detection", limeLight.detectPollen());
-//        telemetry.addData("pollen X", limeLight.pollenX());
-//        telemetry.addData("pollen A", limeLight.pollenA());
-//        telemetry.addData("Intake Pollen Detected", colourSensor.detectedPollen(telemetry));
-//        telemetry.addData("gateOpened", gateOpened);
-//        telemetry.addData("shooterOn", shooterOn);
-//        telemetry.addData("revTimer (ms)", (int) revTimer.milliseconds());
-//        telemetry.addData("Selected alliance",
-//                allianceSelected ? (blueAlliance ? "Blue" : "Red") : "Not selected");
-//        telemetry.addData("Shooter PIDF status", shooter.pidfStatus);
-//        telemetry.addData("Shooter RPM error", shooter.rpmError);
-//        telemetry.addData("Shooter motor power", shooter.commandedPower);
-//        telemetry.addData("currentVelo", shooter.currentVelo);
-//        telemetry.addData("targetVelo", shooter.sConfig.targetVelo);
-//        telemetry.addData("Kf", shooter.sConfig.kF);
-//        telemetry.addData("Ks", shooter.sConfig.kS);
-//        telemetry.addData("Kd", shooter.sConfig.kD);
-//        telemetry.addData("Kp", shooter.sConfig.kP);
-//        telemetry.addData("Ki", shooter.sConfig.kI);
-//        telemetry.addData("Integral power limit", shooter.sConfig.integralPowerLimit);
-//
-//        telemetry.addData("dist", dist);
-
-        telemetry.addData("Vision Mode", gLL ? "trackingLL" : "simpleLL");
-        telemetry.addData("Alliance:", blueAlliance ? "Blue" : "Red");
-        if (TT) {
-            telemetry.addData("Turret Mode: ", "true");
-        } else if (AO) {
-            telemetry.addData("Orientate Mode: ", "true");
-        }
-        telemetry.addData("Shooter Target Velocity", shooter.sConfig.targetVelo);
-        telemetry.addData("Shooter Velocity", shooter.currentVelo);
-        telemetry.addData("Velocity Threshold", shooter.rpmThreshold);
-
-        telemetry.addData("Teleop Pinpoint X (Inch)", pinpoint.botX());
-        telemetry.addData("Teleop Pinpoint Y (Inch)", pinpoint.botY());
-        telemetry.addData("Teleop Pinpoint heading (deg)", pinpoint.heading());
-        telemetry.addLine("At heading 0: forward +X, right -Y. At 180: forward -X, right +Y.");
-        telemetry.addLine("D-pad up: alliance | D-pad down: reset pose once while at the starting position");
-
-        if (AO) {
-            if (gLL) {
-
-                telemetry.addData("Target Visible", llTracking.targetVisible);
-                telemetry.addData("Selected Tag", llTracking.targetID);
-                telemetry.addData("Target X Displacement: ", llTracking.tx);
-                telemetry.addData("Latching tx: ", llTracking.lastSeenTx);
-                telemetry.addData("column", llTracking.column);
-                telemetry.addData("row", llTracking.row);
-
-            } else {
-
-                telemetry.addData("Target Visible", simpleLimeLight.targetVisible);
-                telemetry.addData("Selected Tag", blueAlliance ? simpleLimeLight.BlueTagSelector(pinpoint.botY()) : simpleLimeLight.RedTagSelector(pinpoint.botY()));
-                telemetry.addData("Target X Displacement: ", simpleLimeLight.tx);
-
-            }
+        runDriverControls();
+        telemetry.addData("Chassis X, Y (in)", "%.2f, %.2f", pinpoint.botX(), pinpoint.botY());
+        telemetry.addData("Heading (deg)", "%.2f", pinpoint.heading());
+        telemetry.addData("Pivot X, Y (in)", "%.2f, %.2f", aim.pivotX, aim.pivotY);
+        telemetry.addData("HIVE X, Y (in)", "%.2f, %.2f", aim.goalX, aim.goalY);
+        telemetry.addData("Pivot to HIVE (in)", "%.2f", aim.distance);
+        telemetry.addData("Intake command", intakeCommand);
+        telemetry.addData("Auto feed pending", shooterIntakePending);
+        telemetry.addData("Shot status", shotStatus());
+        if (turretMode) {
+            showTurretTelemetry();
         } else {
-            if (gLL) {
-
-                telemetry.addData("Selected Tag", llTracking.targetID);
-                telemetry.addData("Target Visible", llTracking.targetVisible);
-                telemetry.addData("Target X Displacement: ", llTracking.tx);
-
-                telemetry.addData("column", llTracking.column);
-                telemetry.addData("row", llTracking.row);
-            } else {
-
-                telemetry.addData("Target Visible", simpleLimeLight.targetVisible);
-                telemetry.addData("Selected Tag", blueAlliance ? simpleLimeLight.BlueTagSelector(pinpoint.botY()) : simpleLimeLight.RedTagSelector(pinpoint.botY()));
-                telemetry.addData("Target X Displacement: ", simpleLimeLight.tx);
-            }
-
-//            telemetry.addData("Turret Ticks: ", turret.TurretTicks());
-//            telemetry.addData("Current Angle", turret.currentAngle);
-//            telemetry.addData("Target Angle", turret.targetAngle);
-//            telemetry.addData("Error", turret.error);
-//            telemetry.addData("Motor Power", turret.motorPower);
-//            telemetry.addData("Turret speed (ticks/s)", turret.turretMotor.getVelocity());
+            showChassisTelemetry();
         }
-
-        telemetry.addData("goalX: ", goalX);
-        telemetry.addData("goalY: ", goalY);
-//        telemetry.addData("Displacement: ", );
-        telemetry.addData("min dist from hive", pinpoint.MinDist(goalX, goalY));
-
         telemetry.update();
     }
 
-    private void updateAllianceSelection() {
-        if (gamepad1.dpad_up && !DBU) {
-            blueAlliance = !blueAlliance;
-            redAlliance = !blueAlliance;
+    private void switchAimMode() {
+        turret.Stop();
+        if (shooterOn || gateOpened) resetShotControls();
+        aligned = false;
+        previousCircle = gamepad1.circle;
+        turretMode = !turretMode;
+    }
+
+    private void resetShotControls() {
+        shooterOn = gateOpened = shooterIntakePending = aligned = false;
+        gate.GateClose();
+        commandIntake(IntakeCommand.STOPPED);
+        shooter.standbyShooter();
+    }
+
+    // Keep the chassis control order for both aiming modes.
+    private void runDriverControls() {
+        if (gridVision) {
+            llTracking.Update(blueAlliance, pinpoint.botX(), pinpoint.botY());
+        } else {
+            simpleLimeLight.Update(blueAlliance, pinpoint.botY());
         }
-        DBU = gamepad1.dpad_up;
+        shooter.setDistanceTarget(aim.distance);
+        shooter.update();
+
+        boolean circle = gamepad1.circle;
+        if (circle && !previousCircle) {
+            shooterOn = !shooterOn;
+            if (shooterOn) {
+                shooter.startShooter();
+                gateOpened = false;
+                shooterIntakePending = true;
+            } else {
+                shooter.standbyShooter();
+                gate.GateClose();
+                gateOpened = false;
+                shooterIntakePending = false;
+                commandIntake(IntakeCommand.STOPPED);
+            }
+        }
+        previousCircle = circle;
+
+        updateAim();
+
+        // Original gate opens at the lower RPM threshold. Alignment gates the intake.
+        if (shooterOn && !gateOpened && shooter.currentVelo >= shooter.rpmThreshold) {
+            gate.GateOpen();
+            revTimer.reset();
+            gateOpened = true;
+        }
+        updateIntakeControls();
+        updateVisionSwitch();
+    }
+
+    // Both modes use the last motor command as the toggle state. Driver
+    // input takes priority, including on the loop when the feed delay expires.
+    private void updateIntakeControls() {
+        boolean rb = gamepad1.right_bumper;
+        boolean lb = gamepad1.left_bumper;
+        boolean square = gamepad1.square;
+        boolean collect = rb && !previousRB;
+        boolean reverse = lb && !previousLB;
+        boolean ramp = square && !previousSquare;
+        previousRB = rb;
+        previousLB = lb;
+        previousSquare = square;
+
+        if (collect || reverse || ramp) {
+            shooterIntakePending = false;
+            if (ramp) {
+                rampDown = !rampDown;
+                if (rampDown) flowerRamp.DownPos();
+                else flowerRamp.OpenPos();
+                commandIntake(rampDown ? IntakeCommand.INTAKE : IntakeCommand.STOPPED);
+            } else {
+                IntakeCommand requested = reverse ? IntakeCommand.OUTTAKE : IntakeCommand.INTAKE;
+                commandIntake(intakeCommand == requested ? IntakeCommand.STOPPED : requested);
+            }
+            return;
+        }
+
+        if (shooterOn && gateOpened && shooterIntakePending && aligned
+                && revTimer.milliseconds() >= GATE_TO_INTAKE_MS) {
+            commandIntake(IntakeCommand.INTAKE);
+            shooterIntakePending = false;
+        }
+    }
+
+    private void commandIntake(IntakeCommand command) {
+        intakeCommand = command;
+        switch (command) {
+            case INTAKE:
+                intake.StartIntake();
+                break;
+            case OUTTAKE:
+                intake.StartOuttake();
+                break;
+            case STOPPED:
+                intake.StopIntake();
+                break;
+        }
+    }
+
+    // Only the aiming mechanism changes. The result starts automatic feed
+    // once. It does not cancel the shot or stop an intake that is running.
+    private void updateAim() {
+        aligned = false;
+        // Turret tracking stays active between shots. Chassis aiming starts on Circle.
+        if (!turretMode && !shooterOn) return;
+        if (turretMode) {
+            turret.OdomTrack(aim);
+            aligned = turret.isAligned();
+        } else if (gridVision && llTracking.targetSeen) {
+            orientate.GridRotate(blueAlliance);
+            aligned = orientate.GridTeleopAligned();
+        } else if (!gridVision && simpleLimeLight.targetSeen) {
+            orientate.SimpleRotate(blueAlliance);
+            aligned = orientate.SimpleTeleopAligned();
+        } else {
+            // Limelight measures camera error directly. Only odometry needs the
+            // shooter's angle relative to the chassis (zero for a fixed forward shooter).
+            if (turret != null) turret.Update();
+            double error = aim.chassisError(turret == null ? 0.0 : turret.currentAngle);
+            aligned = orientate.OdomRotate(error);
+            telemetry.addData("Chassis aim error (deg)", "%.2f", error);
+        }
+    }
+
+    private void updateVisionSwitch() {
+        if (gamepad1.left_trigger_pressed && !previousLeftTrigger) {
+            gridVision = !gridVision;
+        }
+        previousLeftTrigger = gamepad1.left_trigger_pressed;
+    }
+
+    private void showChassisTelemetry() {
+        telemetry.addData("Vision Mode", gridVision ? "trackingLL" : "simpleLL");
+        telemetry.addData("Alliance:", blueAlliance ? "Blue" : "Red");
+        telemetry.addData("Orientate Mode: ", "true");
+        telemetry.addData("Shooter Target Velocity", Shooter.sConfig.targetVelo);
+        telemetry.addData("Shooter Velocity", shooter.currentVelo);
+        telemetry.addData("Velocity Threshold", shooter.rpmThreshold);
+        telemetry.addLine("At heading 0: forward +X, right -Y. At 180: forward -X, right +Y.");
+        telemetry.addLine("D-pad up: alliance | D-pad down: reset pose once while at the starting position");
+
+        if (gridVision) {
+            telemetry.addData("Target Visible", llTracking.targetVisible);
+            telemetry.addData("Selected Tag", llTracking.targetID);
+            telemetry.addData("Target X Displacement: ", llTracking.tx);
+            telemetry.addData("Latching tx: ", llTracking.lastSeenTx);
+            telemetry.addData("column", llTracking.column);
+            telemetry.addData("row", llTracking.row);
+        } else {
+            telemetry.addData("Target Visible", simpleLimeLight.targetVisible);
+            telemetry.addData("Selected Tag", blueAlliance
+                    ? simpleLimeLight.BlueTagSelector(pinpoint.botY())
+                    : simpleLimeLight.RedTagSelector(pinpoint.botY()));
+            telemetry.addData("Target X Displacement: ", simpleLimeLight.tx);
+        }
+    }
+
+    private void updateAllianceSelection() {
+        if (gamepad1.dpad_up && !previousAlliance) {
+            blueAlliance = !blueAlliance;
+        }
+        previousAlliance = gamepad1.dpad_up;
     }
 
     private void resetAlliancePose() {
-        if (blueAlliance) {
-            pinpoint.setPos(138.659124016, 2.080380315, BLUE_START_HEADING);
-        } else {
-            pinpoint.setPos(5.340875984, 144.0 - 2.080380315, RED_START_HEADING);
-        }
+        pinpoint.setAllianceStart(blueAlliance);
         pinpoint.Update();
         aligned = false;
         shooterIntakePending = false;
     }
 
-//    @Override
-//    public void stop() {
-//        if (autoOrientation != null) {
-//            autoOrientation.stop();
-//        }
-//        if (shooter != null) {
-//            shooter.stopShoot();
-//        }
-//    }
+    private String shotStatus() {
+        if (!shooterOn) return "Standby";
+        if (!gateOpened) return "Waiting for RPM threshold";
+        if (shooterIntakePending) {
+            if (!aligned) return "Waiting for alignment";
+            return "Gate open, waiting to feed";
+        }
+        return intakeCommand == IntakeCommand.INTAKE ? "Feeding" : "Gate open, manual control";
+    }
+
+    private void showTurretTelemetry() {
+        telemetry.addData("Alliance", blueAlliance ? "Blue" : "Red");
+        telemetry.addData("Turret Mode: ", "true");
+        telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
+        telemetry.addData("Turret ticks", turret.encoderTicks);
+        telemetry.addData("Turret angle (deg)", "%.2f", turret.currentAngle);
+        telemetry.addData("HIVE field angle (deg)", "%.2f", turret.hiveFieldAngle);
+        telemetry.addData("HIVE from front (deg)", "%.2f", turret.hiveAngleFromRobotFront);
+        telemetry.addData("Turret target (deg)", "%.2f", turret.targetAngle);
+        telemetry.addData("Turret error (deg)", "%.2f", turret.error);
+        telemetry.addData("Turret power", "%.3f", turret.motorPower);
+        telemetry.addData("Turret speed (ticks/s)", "%.1f", turret.turretMotor.getVelocity());
+        telemetry.addData("Reachable target", Double.isFinite(turret.targetAngle));
+        telemetry.addData("Aligned", aligned);
+        telemetry.addData("RPM actual / target", "%.0f / %.0f", shooter.currentVelo, Shooter.sConfig.targetVelo);
+        telemetry.addData("RPM ready", shooter.currentVelo >= shooter.rpmThreshold);
+        telemetry.addData("Shot requested", shooterOn);
+        telemetry.addData("Gate open", gateOpened);
+        telemetry.addData("Feeding", gateOpened && intakeCommand == IntakeCommand.INTAKE);
+    }
+
+    @Override
+    public void stop() {
+        if (turret != null) turret.Stop();
+        if (gate != null) gate.GateClose();
+        if (intake != null) commandIntake(IntakeCommand.STOPPED);
+        if (shooter != null) shooter.stopShooter();
+        if (orientate != null) orientate.stopMotors();
+    }
 }

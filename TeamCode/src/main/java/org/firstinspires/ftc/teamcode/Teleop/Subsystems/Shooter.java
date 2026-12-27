@@ -48,13 +48,13 @@ public class Shooter {
 
 
     public static class PIDFshooterConfig {
-        public double kP = 0.0001;
+        public double kP = 0.00012;
         public double kI = 0.0000;
         public double kD = 0;
-        public double kF = 0.000177;
+        public double kF = 0.000169;
         public double kS = 0.0435;
         public double targetVelo = 3350;
-        public double minimumTargetError = 200;
+        public double minimumTargetError = 50;
         public double integralPowerLimit = 0.10;
     }
 
@@ -144,17 +144,10 @@ public class Shooter {
         motor.setPower(commandedPower);
     }
 
-    public void setDistanceTarget(double botX, double botY, double goalX, double goalY, boolean isShooting) {
-        double dist = Distance(botX, botY, goalX, goalY);
-        sConfig.targetVelo = rpmComp(dist);
-
-        if (isShooting) {
-            activeTargetVelo = sConfig.targetVelo;
-            shooterRunning = activeTargetVelo > 0.0;
-        } else {
-            activeTargetVelo = Math.max(0.0, sConfig.targetVelo);
-            shooterRunning = activeTargetVelo > 0.0;
-        }
+    public void setDistanceTarget(double pivotToHiveIn) {
+        sConfig.targetVelo = rpmComp(pivotToHiveIn);
+        activeTargetVelo = Math.max(0.0, sConfig.targetVelo);
+        shooterRunning = activeTargetVelo > 0.0;
     }
 
     public boolean RPMReaches() {
@@ -195,10 +188,4 @@ public class Shooter {
         return newtarget;
     }
 
-    public static double Distance(double botX, double botY, double goalX, double goalY) {
-        double dx = botX - goalX;
-        double dy = botY - goalY;
-        double distance = Math.hypot(dx, dy);
-        return distance;
-    }
 }

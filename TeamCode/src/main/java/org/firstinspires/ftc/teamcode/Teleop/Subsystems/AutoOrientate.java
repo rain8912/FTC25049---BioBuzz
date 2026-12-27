@@ -6,8 +6,6 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
-// import org.firstinspires.ftc.teamcode.Auton.AutonAutoOrientate;
-import org.firstinspires.ftc.teamcode.Vision.OdometryHiveTracking;
 import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
 import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
 
@@ -17,14 +15,11 @@ public class AutoOrientate {
 
     private SimpleLimeLight simpleLimeLight;
     private LimeLightTracking llTracking;
-    private OdometryHiveTracking odomTracking;
 
     public static final double kP = 0.015;
     public static final double minPower = 0.12;
     public static final double maxPower = 0.6;
     public static final double tolerance = 1.5;
-
-    public double odomError;
 
     public AutoOrientate(HardwareMap hardwareMap, LimeLightTracking llTracking, SimpleLimeLight simpleLimeLight) {
         frontLeftMotor = hardwareMap.get(DcMotorEx.class, "frontLeftMotor");
@@ -40,20 +35,8 @@ public class AutoOrientate {
         backLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        odomTracking = new OdometryHiveTracking();
-
         this.llTracking = llTracking;
         this.simpleLimeLight = simpleLimeLight;
-    }
-
-    //    public void TeleopUpdate() {
-//        llTracking.Update();
-//
-//    }
-    public double MinRotateAngle(double angle) {
-        while (angle > 180) angle -= 360;
-        while (angle <= -180) angle += 360;
-        return angle;
     }
 
     public boolean SimpleRotate(boolean blueAlliance) {
@@ -116,11 +99,11 @@ public class AutoOrientate {
         return false;
     }
 
-    public boolean OdomRotate(double goalX, double goalY, double botX, double botY, double currentHeading) {
-
-        double targetHeading = odomTracking.Displacement(goalX, goalY, botX, botY);
-
-        odomError = MinRotateAngle(targetHeading - currentHeading);
+    public boolean OdomRotate(double odomError) {
+        if (!Double.isFinite(odomError)) {
+            stopMotors();
+            return false;
+        }
 
         if (Math.abs(odomError) <= tolerance) {
             stopMotors();
@@ -155,8 +138,5 @@ public class AutoOrientate {
     }
     public boolean GridTeleopAligned() {
         return llTracking.targetVisible && Math.abs(-llTracking.tx) <= tolerance;
-    }
-    public boolean OdomTeleopAligned() {
-        return Math.abs(odomError) <= tolerance;
     }
 }

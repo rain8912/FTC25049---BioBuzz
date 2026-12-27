@@ -1,121 +1,173 @@
-//package org.firstinspires.ftc.teamcode.Testing.Subsystems;
+package org.firstinspires.ftc.teamcode.Testing.Subsystems;
 
-//import com.qualcomm.robotcore.hardware.DcMotor;
-//import com.qualcomm.robotcore.hardware.DcMotorEx;
-//import com.qualcomm.robotcore.hardware.HardwareMap;
-//import com.qualcomm.robotcore.util.Range;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.Range;
 
-//import org.firstinspires.ftc.teamcode.Vision.AutonLimeLight;
-//import org.firstinspires.ftc.teamcode.Vision.LimeLightTracking;
-//import org.firstinspires.ftc.teamcode.Vision.SimpleLimeLight;
+import org.firstinspires.ftc.teamcode.Vision.OdometryHiveTracking;
 
-//import com.acmerobotics.dashboard.config.Config;
+/**
+ * Stationary aiming. All angles are degrees, positive counterclockwise.
+ * The intake is chassis 0 degrees. Field 0 degrees points along +X.
+ * Start with the turret physically at the marked 142.93 degree position
+ * and with the cable in its reference winding before resetting the encoder.
+ *
+ * TeleOp calls OdomTrack once per active loop, then reads isAligned().
+ * Call Stop() instead when disabled, when the pose is invalid, or on shutdown.
+ */
+public class TurretTesting {
+    public static final double START_ANGLE = 142.93;
+    public static final double TICKS_PER_REV = 816.0;
 
-//@Config
-//public class TurretTesting {
+    // Retained from the original code. Verify both endpoints and the entire sweep
+    // before powering the motor. These are continuous chassis angles, in degrees.
+    // If the measured limits are travel FROM HOME, add START_ANGLE to each one.
+    public static final double MIN_ANGLE = START_ANGLE - 540.0;
+    public static final double MAX_ANGLE = START_ANGLE + 540.0;
 
-//    public DcMotorEx turretMotor;
+    public final DcMotorEx turretMotor;
+    public int encoderTicks;
+    public double currentAngle, turretDegrees, motorPower;
+    public double targetAngle = Double.NaN;
+    public double error = Double.NaN;
 
-//    public LimeLightTracking gridLimeLight;
-//    public SimpleLimeLight simpleLimeLight;
-//    public AutonLimeLight autoLimeLight;
+    // Useful for telemetry. The field bearing is independent of robot heading.
+    public double hiveFieldAngle = Double.NaN;
+    public double hiveAngleFromRobotFront = Double.NaN;
 
-//    public double currentAngle, targetAngle, error, motorPower, turretDegrees;
+    public static class PIDConfig {
+        public double kP = 0.020;
+        public double kI = 0.0;
+        public double kD = 0.0;
+        public double minPower = 0.7;
+        public double maxPower = 0.9;
+        public double tolerance = 2.0;
+    }
 
-//    public static class PIDConfig {
-//        public double kP = 0.015;
-//        public double kI = 0.0;
-//        public double kD = 0.0;
-//        public double minPower = 0.3;
-//        public double maxPower = 1.0;
-//        public double tolerance = 2.0;
-//    }
+    public static PIDConfig config = new PIDConfig();
 
-//    public static PIDConfig config = new PIDConfig();
+    public TurretTesting(HardwareMap hardwareMap) {
+        turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
 
-//    public int encoderTicks;
-//    public TurretTesting(HardwareMap hardwareMap) {
-//        turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
-//        turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-//        turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-//        turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        turretMotor.setPower(0);
 
-//        gridLimeLight = new LimeLightTracking(hardwareMap);
-//        simpleLimeLight = new SimpleLimeLight(hardwareMap);
-//        autoLimeLight = new AutonLimeLight(hardwareMap);
-//    }
+        turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-//    public void Update() {
-//        currentAngle = TicksToDegrees();
-//    }
+        turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-//    public void SetTargetAngle(double angle) {
-//        targetAngle = Range.clip(angle, -600, 600);
-//    }
+        Update(); // At 0 ticks, currentAngle is already 142.93 degrees.
+    }
 
-//    public void Power() {
-//        Error();
+    public double TurretTicks() {
+        return turretMotor.getCurrentPosition();
+    }
 
-//        if (!Double.isFinite(error) || Math.abs(error) <= config.tolerance) {
-//            motorPower = 0.0;
-//            return;
-//        }
+    public double TicksToDegrees() {
+        encoderTicks = turretMotor.getCurrentPosition();
+        turretDegrees = START_ANGLE + encoderTicks * 360.0 / TICKS_PER_REV;
+        return turretDegrees;
+    }
 
-//        double limit = Range.clip(config.maxPower, 0.0, 1.0);
-//        double minimum = Range.clip(config.minPower, 0.0, limit);
-//        double magnitude = Range.clip(config.kP * Math.abs(error), minimum, limit);
-//        motorPower = Math.copySign(magnitude, error);
-//    }
+    public void Update() {
+        currentAngle = TicksToDegrees();
+        error = targetAngle - currentAngle;
+    }
 
-//    public void Rotate() {
-//        Update();
-//        Power();
+    public void OdomTrack(OdometryHiveTracking aim) {
+        Update();
+        if (!aim.isValid()) {
+            Stop();
+            return;
+        }
+        hiveFieldAngle = aim.fieldBearing;
+        hiveAngleFromRobotFront = aim.turretBearing;
 
-//        turretMotor.setPower(motorPower);
-//    }
+        // Which turn of the turret reaches that direction with the least travel?
+        SetTargetAngle(hiveAngleFromRobotFront);
+        driveFromCurrentReading();
+    }
 
-//    public void UpdateTargeting(double tx, boolean targetVisible) {
+    // Angles separated by 360 degrees point in the same direction.
+    // Choose among reachable copies. Clipping the angle itself could miss the HIVE.
+    static double nearestReachableAngle(double desired, double current,
+                                         double minAngle, double maxAngle) {
+        if (!Double.isFinite(desired) || !Double.isFinite(current)
+                || !Double.isFinite(minAngle) || !Double.isFinite(maxAngle)
+                || minAngle > maxAngle || current < minAngle || current > maxAngle) {
+            return Double.NaN;
+        }
+        double firstTurn = Math.ceil((minAngle - desired) / 360.0);
+        double lastTurn = Math.floor((maxAngle - desired) / 360.0);
+        if (firstTurn > lastTurn) return Double.NaN;
 
-//        if (!targetVisible) {
-//            return;
-//        }
+        double closestTurn = Math.rint((current - desired) / 360.0);
+        double allowedTurn = Math.max(firstTurn, Math.min(closestTurn, lastTurn));
+        return desired + 360.0 * allowedTurn;
+    }
 
-//        targetAngle = Range.clip(currentAngle - tx, -600, 600);
-//    }
-//    public double TurretTicks() {
-//        return turretMotor.getCurrentPosition();
-//    }
-//    public double TicksToDegrees() {
-//        encoderTicks = turretMotor.getCurrentPosition();
+    public void SetTargetAngle(double angle) {
+        targetAngle = nearestReachableAngle(angle, currentAngle, MIN_ANGLE, MAX_ANGLE);
+        error = targetAngle - currentAngle;
+    }
 
-//        turretDegrees = (encoderTicks/819.0) * 360;
+    public void returnToStart() {
+        Update();
+        targetAngle = START_ANGLE;
+        driveFromCurrentReading();
+    }
 
-//        return turretDegrees;
-//    }
-//    public double Error() {
-//        return error = targetAngle - currentAngle;
-//    }
+    public double Error() {
+        return error = targetAngle - currentAngle;
+    }
 
-//    public void OdomTrack(double botX, double botY, double heading, double goalX, double goalY) {
-//        double dx = goalX - botX;
-//        double dy = goalY - botY;
+    // This reports angular alignment only. TeleOp handles RPM, pose validity and feed timing.
+    public boolean isAligned() {
+        return Double.isFinite(error) && Math.abs(error) <= config.tolerance;
+    }
 
-//        double goalHeading = Math.toDegrees(Math.atan2(dy, dx));
+    public void Power() {
+        Error();
+        if (!Double.isFinite(error) || isAligned()
+                || currentAngle < MIN_ANGLE || currentAngle > MAX_ANGLE) {
+            motorPower = 0.0;
+            return;
+        }
+        double limit = Range.clip(config.maxPower, 0.0, 1.0);
+        double minimum = Range.clip(config.minPower, 0.0, limit);
+        double magnitude = Range.clip(config.kP * Math.abs(error), minimum, limit);
+        motorPower = Math.copySign(magnitude, error);
+    }
 
-//        double turretTarget = goalHeading - heading;
+    private void driveFromCurrentReading() {
+        Power();
+        turretMotor.setPower(motorPower);
+    }
 
-//        while (turretTarget > 180) {
-//            turretTarget -= 360;
-//        }
+    // For separate manual tests only. OdomTrack already commands the motor.
+    public void Rotate() {
+        Update();
+        driveFromCurrentReading();
+    }
 
-//        while (turretTarget < -180) {
-//            turretTarget += 360;
-//        }
+    // Optional vision path, preserving the original tx sign convention.
+    // Use separately from OdomTrack. Confirm the camera's orientation on the robot.
+    public void UpdateTargeting(double tx, boolean targetVisible) {
+        if (!targetVisible || !Double.isFinite(tx)) {
+            Stop();
+            return;
+        }
+        Update();
+        hiveFieldAngle = Double.NaN;
+        hiveAngleFromRobotFront = currentAngle - tx;
+        SetTargetAngle(hiveAngleFromRobotFront);
+    }
 
-//        SetTargetAngle(turretTarget);
-//    }
-//    public void Stop() {
-//        motorPower = 0.0;
-//        turretMotor.setPower(0.0);
-//    }
-//}
+    public void Stop() {
+        motorPower = 0.0;
+        turretMotor.setPower(0.0);
+        targetAngle = error = Double.NaN;
+        hiveFieldAngle = hiveAngleFromRobotFront = Double.NaN;
+    }
+}
